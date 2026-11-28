@@ -22,6 +22,14 @@ const DEFAULT_SPREADS = [
   },
 ];
 
+const CATEGORY_FALLBACK_IMAGES = {
+  "Veg": "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=800&q=80",
+  "Non-Veg": "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80",
+  "Special": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80",
+  "Lite": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
+  "Egg": "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?auto=format&fit=crop&w=800&q=80",
+};
+
 const formatTime12h = (t) => {
   if (!t) return "";
   if (t.includes("AM") || t.includes("PM")) return t;
@@ -633,8 +641,24 @@ export default function MessDetail() {
                     return (
                       <div
                         key={thali.id || thali._id}
-                        className="bg-white p-5 rounded-3xl border border-gray-200 hover:border-orange-400 hover:shadow-sm transition-all flex flex-col justify-between space-y-4"
+                        className="bg-white p-4 sm:p-5 rounded-3xl border border-gray-200 hover:border-orange-400 hover:shadow-sm transition-all flex flex-col justify-between space-y-3.5 group"
                       >
+                        {/* Food Image Banner */}
+                        {(thali.imageUrl || CATEGORY_FALLBACK_IMAGES[thali.category]) && (
+                          <div className="w-full h-36 rounded-2xl overflow-hidden relative bg-stone-100">
+                            <img
+                              src={thali.imageUrl || CATEGORY_FALLBACK_IMAGES[thali.category] || CATEGORY_FALLBACK_IMAGES["Veg"]}
+                              alt={thali.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              loading="lazy"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                            <span className="absolute bottom-2 left-2 text-[10px] font-bold text-white bg-black/45 backdrop-blur-xs px-2 py-0.5 rounded-md flex items-center gap-1">
+                              <span>♾️</span> Unlimited Roti & Rice Included
+                            </span>
+                          </div>
+                        )}
+
                         <div className="space-y-3">
                           <div className="flex justify-between items-start">
                             <div>

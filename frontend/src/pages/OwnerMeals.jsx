@@ -4,6 +4,49 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { useActiveMess } from "../context/useActiveMess";
 
+const CATEGORY_DEFAULTS = {
+  "Veg": {
+    name: "Daily Veg Thali",
+    price: 70,
+    emoji: "🟢",
+    label: "Pure Veg",
+    desc: "Dal, Sabzi, Roti, Rice",
+    image: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=800&q=80",
+  },
+  "Non-Veg": {
+    name: "Special Chicken Thali",
+    price: 90,
+    emoji: "🔴",
+    label: "Non-Veg",
+    desc: "Chicken / Mutton / Sukka",
+    image: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80",
+  },
+  "Special": {
+    name: "Deluxe Feast Thali",
+    price: 100,
+    emoji: "⭐",
+    label: "Special Deluxe",
+    desc: "Paneer / Sweet / Extra",
+    image: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80",
+  },
+  "Lite": {
+    name: "Lite Student Meal",
+    price: 50,
+    emoji: "🥗",
+    label: "Lite Veg",
+    desc: "Quick & Light 2 Roti",
+    image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
+  },
+  "Egg": {
+    name: "Egg Curry Thali",
+    price: 80,
+    emoji: "🥚",
+    label: "Egg Thali",
+    desc: "Egg Curry & Roti/Rice",
+    image: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?auto=format&fit=crop&w=800&q=80",
+  },
+};
+
 export default function OwnerMeals() {
   const { currentUser } = useAuth();
   const {
@@ -77,19 +120,30 @@ export default function OwnerMeals() {
     return () => clearTimeout(timer);
   }, [activeMess]);
 
-  // ── STEP B & C: THALI PUBLISHING & MEMBERSHIP TIER MAPPING STATES ──
-  const [thaliName, setThaliName] = useState("Paneer Deluxe Thali");
-  const [mealCategory, setMealCategory] = useState("Veg"); // "Veg", "Non-Veg", "Lite", "Special", "Combo"
-  const [mealSlot, setMealSlot] = useState("both"); // "lunch", "dinner", "both"
-  const [sellingPrice, setSellingPrice] = useState(65);
-  const [description, setDescription] = useState("Shahi Paneer butter masala, 3 tawa rotis, dal tadka, jeera rice, gulab jamun, salad & pickle.");
-  const [eligibleTiers, setEligibleTiers] = useState(["veg", "lite", "combo", "all"]);
+  // ── SUPER-MINIMALIST 3-STEP THALI PUBLISHING STATES ──
+  const [thaliName, setThaliName] = useState("Daily Veg Thali");
+  const [mealCategory, setMealCategory] = useState("Veg"); // "Veg", "Non-Veg", "Special", "Lite", "Egg"
+  const [mealSlot, setMealSlot] = useState("both"); // "both", "lunch", "dinner"
+  const [sellingPrice, setSellingPrice] = useState(70);
+  const [description, setDescription] = useState("");
+  const [eligibleTiers, setEligibleTiers] = useState(["veg", "lite", "combo", "all", "non_veg"]);
 
-  // Publishing Channels (Separate Walk-In Thali vs Membership Plans)
+  const handleCategorySelect = (catKey) => {
+    setMealCategory(catKey);
+    const def = CATEGORY_DEFAULTS[catKey];
+    if (def) {
+      setThaliName(def.name);
+      setSellingPrice(def.price);
+    }
+  };
+
+  const adjustPrice = (delta) => {
+    setSellingPrice((prev) => Math.max(30, Number(prev) + delta));
+  };
+
+  // Publishing Channels (Direct purchase & Membership Tokens are always enabled for seamless student access)
   const [allowDirectPurchase, setAllowDirectPurchase] = useState(true);
   const [allowMembershipRedemption, setAllowMembershipRedemption] = useState(true);
-
-  // Dynamic Price Formulation: (cost of monthly membership / total tokens) * 1.3
   const benchmarkPlanId = "auto";
 
   // ── ADVANCE KITCHEN HEADCOUNT & RATION PREP SHEET STATES ──
@@ -430,15 +484,7 @@ export default function OwnerMeals() {
       setLoading(false);
     }
   };
-  // ── STEP B & C OPERATIONS: DYNAMIC PRICING ALGORITHM & AUTO SYNC ──
-  // Automatically sync sellingPrice whenever benchmarkDetails.formulaSellingPrice updates
-  useEffect(() => {
-    if (benchmarkDetails.formulaSellingPrice) {
-      setSellingPrice(benchmarkDetails.formulaSellingPrice);
-    }
-  }, [benchmarkDetails.formulaSellingPrice]);
-
-  // Published Plan Selection Handlers (Crucial Link)
+  // Published Plan Selection Handlers
   const isPlanSelected = (plan) => {
     return eligibleTiers.includes(plan._id) || eligibleTiers.includes(plan.planName);
   };
@@ -467,34 +513,34 @@ export default function OwnerMeals() {
     );
   };
 
-  // Publish Thali Live with Tier Mapping and Channels
+  // Publish Thali Live (Fast 3-Step Flow)
   const handlePublishThali = async () => {
     if (!thaliName.trim()) {
       setFeedback({ text: "Please enter a Thali Name before publishing.", type: "error" });
-      return;
-    }
-    if (!allowDirectPurchase && !allowMembershipRedemption) {
-      setFeedback({ text: "Please select at least one publishing channel (Separate Thali or Membership Plan).", type: "error" });
       return;
     }
     if (!activeMessId) return;
     setLoading(true);
     setFeedback({ text: "", type: "" });
 
+    const catInfo = CATEGORY_DEFAULTS[mealCategory] || CATEGORY_DEFAULTS["Veg"];
+    const autoDesc = `Freshly cooked ${mealCategory} thali with unlimited chapatis, dal, steamed rice, seasonal sabzi, salad & pickle.`;
+
     try {
       const res = await fetch(`${API_BASE_URL}/api/mess/${activeMessId}/thalis`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: thaliName,
+          name: thaliName.trim(),
           category: mealCategory,
           mealType: mealSlot,
-          sellingPrice: Number(sellingPrice),
-          description,
-          eligibleTiers: allowMembershipRedemption ? eligibleTiers : [],
-          allowDirectPurchase,
-          allowMembershipRedemption,
-          benchmarkPlan: benchmarkDetails.planTitle,
+          sellingPrice: Number(sellingPrice) || catInfo.price,
+          description: autoDesc,
+          imageUrl: catInfo.image,
+          eligibleTiers: ["all", "veg", "combo", "lite", "non_veg"],
+          allowDirectPurchase: true,
+          allowMembershipRedemption: true,
+          benchmarkPlan: "Standard Plan",
           items: [],
           miscellaneousCost: 0,
         }),
@@ -504,7 +550,7 @@ export default function OwnerMeals() {
       if (res.ok && data.success) {
         setLocalActives(data.data);
         setFeedback({
-          text: `"${thaliName}" (₹${sellingPrice}) published live! ${allowDirectPurchase ? "🛍️ Separate Sale" : ""}${allowDirectPurchase && allowMembershipRedemption ? " • " : ""}${allowMembershipRedemption ? "🎟️ Membership Token Pass" : ""}. 🍽️`,
+          text: `"${thaliName.trim()}" (₹${sellingPrice}) published live! 🚀`,
           type: "success",
         });
         refreshMesses();
@@ -1118,355 +1164,189 @@ export default function OwnerMeals() {
       {activeTab === "thalis" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in duration-200">
           
-          {/* LEFT COLUMN: STEP B & C THALI CREATOR & TIER MAPPING */}
-          <div className="lg:col-span-7 bg-white p-6 sm:p-8 rounded-3xl border border-gray-200/80 shadow-xs space-y-6">
+          {/* LEFT COLUMN: 3-STEP INSTANT THALI PUBLISHER */}
+          <div className="lg:col-span-7 bg-white p-6 sm:p-8 rounded-3xl border border-stone-200/90 shadow-xs space-y-6">
             
-            {/* Header with Quick Presets */}
-            <div className="border-b border-gray-100 pb-4">
-              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
-                Menu Builder
+            {/* Header */}
+            <div className="border-b border-stone-100 pb-4">
+              <span className="text-[11px] font-bold text-orange-600 uppercase tracking-wider bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200 inline-block">
+                Instant 5-Second Publisher
               </span>
-              <h2 className="text-xl font-bold text-stone-900 tracking-tight mt-0.5">
-                Publish Daily Meal / Thali
+              <h2 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight mt-1.5">
+                Publish Today&apos;s Thali
               </h2>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Pick category, name your thali, set the price, and publish. No descriptions or setups needed.
+              </p>
             </div>
 
-            {/* 1. Thali Basics (Name, Dietary Type & Operational Window) */}
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
-                <div className="sm:col-span-6">
-                  <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                    Thali Option Name
-                  </label>
+            {/* STEP 1: CHOOSE DIETARY TYPE (5 Big Colorful Pill Buttons) */}
+            <div className="space-y-2">
+              <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
+                1. Select Thali Category
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {[
+                  { id: "Veg", label: "Pure Veg", emoji: "🟢", desc: "Dal, Sabzi, Roti, Rice", bg: "hover:bg-emerald-50", active: "bg-emerald-50 border-emerald-600 text-emerald-950 ring-2 ring-emerald-500/20" },
+                  { id: "Non-Veg", label: "Non-Veg", emoji: "🔴", desc: "Chicken / Mutton / Sukka", bg: "hover:bg-rose-50", active: "bg-rose-50 border-rose-600 text-rose-950 ring-2 ring-rose-500/20" },
+                  { id: "Special", label: "Special Deluxe", emoji: "⭐", desc: "Paneer / Sweet / Extra", bg: "hover:bg-amber-50", active: "bg-amber-50 border-amber-600 text-amber-950 ring-2 ring-amber-500/20" },
+                  { id: "Lite", label: "Lite Meal", emoji: "🥗", desc: "Quick & Light 2 Roti", bg: "hover:bg-teal-50", active: "bg-teal-50 border-teal-600 text-teal-950 ring-2 ring-teal-500/20" },
+                  { id: "Egg", label: "Egg Thali", emoji: "🥚", desc: "Egg Curry & Roti/Rice", bg: "hover:bg-yellow-50", active: "bg-yellow-50 border-yellow-600 text-yellow-950 ring-2 ring-yellow-500/20" },
+                ].map((item) => {
+                  const isSelected = mealCategory === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleCategorySelect(item.id)}
+                      className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between space-y-1 ${
+                        isSelected
+                          ? item.active + " shadow-xs scale-[1.01]"
+                          : "bg-stone-50/70 border-stone-200 text-stone-700 " + item.bg
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-base">{item.emoji}</span>
+                        <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ${
+                          isSelected ? "bg-stone-900 text-white border-stone-900" : "border-stone-300 text-transparent"
+                        }`}>
+                          ✓
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-xs font-black block leading-tight">{item.label}</span>
+                        <span className="text-[10px] text-stone-400 block leading-tight mt-0.5">{item.desc}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* STEP 2: THALI NAME */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
+                2. Thali Name
+              </label>
+              <input
+                type="text"
+                required
+                value={thaliName}
+                onChange={(e) => setThaliName(e.target.value)}
+                placeholder="e.g. Daily Veg Thali, Kolhapuri Chicken, Special Paneer"
+                className="w-full p-3.5 text-sm font-bold bg-stone-50 border border-stone-300 rounded-2xl text-stone-900 focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none transition"
+              />
+              <p className="text-[11px] text-stone-400">
+                Tip: Keep it short (e.g. &ldquo;Daily Lunch Thali&rdquo; or &ldquo;Paneer Bhurji Thali&rdquo;).
+              </p>
+            </div>
+
+            {/* STEP 3: PRICE WITH QUICK ADJUSTMENT & PRESETS */}
+            <div className="space-y-2">
+              <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
+                3. Plate Price
+              </label>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => adjustPrice(-5)}
+                  className="w-12 h-12 rounded-2xl border-2 border-stone-200 bg-stone-50 hover:bg-stone-100 active:scale-95 text-stone-700 font-bold text-lg flex items-center justify-center cursor-pointer transition shadow-2xs"
+                  title="Decrease ₹5"
+                >
+                  –
+                </button>
+
+                <div className="flex-1 relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 font-bold text-lg">
+                    ₹
+                  </span>
                   <input
-                    type="text"
-                    required
-                    placeholder="e.g. Royal Paneer Thali, Kolhapuri Chicken Thali, Deluxe Lunch"
-                    value={thaliName}
-                    onChange={(e) => setThaliName(e.target.value)}
-                    className="w-full p-2.5 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-orange-500 font-bold"
+                    type="number"
+                    min="30"
+                    max="500"
+                    value={sellingPrice}
+                    onChange={(e) => setSellingPrice(Number(e.target.value) || 0)}
+                    className="w-full pl-9 pr-4 py-3 text-xl font-black bg-stone-50 border-2 border-stone-300 rounded-2xl text-stone-900 focus:bg-white focus:border-orange-500 focus:outline-none transition"
                   />
                 </div>
 
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                    Dietary Type
-                  </label>
-                  <select
-                    value={mealCategory}
-                    onChange={(e) => {
-                      const cat = e.target.value;
-                      setMealCategory(cat);
-                      if (benchmarkDetails.isStandalone) {
-                        if (cat === "Non-Veg") setSellingPrice(75);
-                        else if (cat === "Egg") setSellingPrice(70);
-                        else if (cat === "Lite") setSellingPrice(55);
-                        else setSellingPrice(65);
-                      }
-                    }}
-                    className="w-full p-2.5 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-orange-500 font-bold cursor-pointer"
-                  >
-                    <option value="Veg">🟢 Pure Veg</option>
-                    <option value="Non-Veg">🔴 Non-Veg</option>
-                    <option value="Egg">🥚 Egg Thali</option>
-                    <option value="Lite">🥗 Lite Veg</option>
-                  </select>
-                </div>
-
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-bold uppercase text-gray-700 mb-1">
-                    Operational Window
-                  </label>
-                  <select
-                    value={mealSlot}
-                    onChange={(e) => setMealSlot(e.target.value)}
-                    className="w-full p-2.5 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-orange-500 font-bold cursor-pointer"
-                  >
-                    <option value="both">Both Lunch & Dinner</option>
-                    <option value="all">All Meal Spreads</option>
-                    {mealSpreads.map((spread) => (
-                      <option key={spread.id} value={spread.id}>
-                        {spread.icon || "🍽️"} {spread.name} Only
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => adjustPrice(5)}
+                  className="w-12 h-12 rounded-2xl border-2 border-stone-200 bg-stone-50 hover:bg-stone-100 active:scale-95 text-stone-700 font-bold text-lg flex items-center justify-center cursor-pointer transition shadow-2xs"
+                  title="Increase ₹5"
+                >
+                  +
+                </button>
               </div>
 
-              {/* 1-Click Dietary Category Quick Pills */}
-              <div className="p-2.5 bg-stone-50 rounded-2xl border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span className="text-[10px] font-black uppercase text-stone-500 tracking-wider">
-                  Select Dietary Category:
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full sm:w-auto">
+              {/* Quick Price Presets */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wide">Common:</span>
+                {[60, 70, 80, 90, 100, 120].map((p) => (
                   <button
+                    key={p}
                     type="button"
-                    onClick={() => {
-                      setMealCategory("Veg");
-                      if (benchmarkDetails.isStandalone) setSellingPrice(65);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 border-2 cursor-pointer ${
-                      mealCategory === "Veg"
-                        ? "bg-emerald-50 border-emerald-600 text-emerald-950 shadow-xs ring-2 ring-emerald-500/20"
-                        : "bg-white border-stone-200 text-stone-600 hover:border-emerald-300 hover:bg-emerald-50/40"
+                    onClick={() => setSellingPrice(p)}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      Number(sellingPrice) === p
+                        ? "bg-orange-600 text-white border-orange-600 shadow-2xs"
+                        : "bg-white text-stone-600 border-stone-200 hover:border-orange-300 hover:text-orange-600"
                     }`}
                   >
-                    <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block"></span>
-                    <span>🟢 Veg</span>
+                    ₹{p}
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMealCategory("Non-Veg");
-                      if (benchmarkDetails.isStandalone) setSellingPrice(75);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 border-2 cursor-pointer ${
-                      mealCategory === "Non-Veg"
-                        ? "bg-rose-50 border-rose-600 text-rose-950 shadow-xs ring-2 ring-rose-500/20"
-                        : "bg-white border-stone-200 text-stone-600 hover:border-rose-300 hover:bg-rose-50/40"
-                    }`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-rose-600 inline-block"></span>
-                    <span>🔴 Non-Veg</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMealCategory("Egg");
-                      if (benchmarkDetails.isStandalone) setSellingPrice(70);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 border-2 cursor-pointer ${
-                      mealCategory === "Egg"
-                        ? "bg-amber-50 border-amber-600 text-amber-950 shadow-xs ring-2 ring-amber-500/20"
-                        : "bg-white border-stone-200 text-stone-600 hover:border-amber-300 hover:bg-amber-50/40"
-                    }`}
-                  >
-                    <span>🥚</span>
-                    <span>Egg Thali</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMealCategory("Lite");
-                      if (benchmarkDetails.isStandalone) setSellingPrice(55);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 border-2 cursor-pointer ${
-                      mealCategory === "Lite"
-                        ? "bg-teal-50 border-teal-600 text-teal-950 shadow-xs ring-2 ring-teal-500/20"
-                        : "bg-white border-stone-200 text-stone-600 hover:border-teal-300 hover:bg-teal-50/40"
-                    }`}
-                  >
-                    <span>🥗</span>
-                    <span>Lite Veg</span>
-                  </button>
-                </div>
+                ))}
               </div>
             </div>
 
-            {/* 2. Thali Items & Menu Composition */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold uppercase text-gray-700">
-                  Thali Items & Menu Composition
-                </label>
-                <span className="text-[11px] text-gray-400">
-                  List dishes included in this thali
-                </span>
-              </div>
-
-              <textarea
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g. Shahi Paneer butter masala, 3 tawa rotis, dal tadka, jeera rice, gulab jamun, roasted papad, fresh onion salad & pickle"
-                className="w-full p-3 text-xs bg-gray-50 border border-gray-300 rounded-2xl focus:bg-white focus:ring-2 focus:ring-orange-500 text-gray-800 leading-relaxed font-medium"
-              />
-            </div>
-
-            {/* 3. Membership Mapping: Eligible Membership Plans & Passes */}
-            <div className="p-5 bg-gradient-to-br from-orange-50/80 via-amber-50/50 to-orange-50/30 rounded-3xl border-2 border-orange-200/90 shadow-xs space-y-4 animate-in fade-in duration-150">
-                
-                {/* Header Bar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-orange-200/60 pb-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-black uppercase text-orange-600 bg-orange-100 px-2.5 py-0.5 rounded-full tracking-wider">
-                        Step C: Membership Mapping
-                      </span>
-                      <span className="text-[10px] font-bold text-gray-500">
-                        • {activeMess?.name || "Active Mess"}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-black uppercase text-gray-900 tracking-wider mt-1">
-                      Eligible Membership Plans & Passes
-                    </h3>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black px-3 py-1 bg-white text-orange-700 rounded-xl border border-orange-200 shadow-2xs">
-                      {publishedPlans.filter((p) => isPlanSelected(p)).length} / {publishedPlans.length} Plans Active
-                    </span>
-                    {publishedPlans.length > 0 && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={handleSelectAllPlans}
-                          className="text-[11px] font-extrabold text-orange-600 hover:text-orange-800 hover:underline px-1.5 py-0.5"
-                        >
-                          Select All
-                        </button>
-                        <span className="text-gray-300">|</span>
-                        <button
-                          type="button"
-                          onClick={handleClearAllPlans}
-                          className="text-[11px] font-extrabold text-gray-500 hover:text-gray-700 hover:underline px-1.5 py-0.5"
-                        >
-                          Clear
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-xs text-gray-600 leading-relaxed">
-                  Tag which <strong>published membership plans</strong> created for this mess can redeem this thali natively with <strong>1 token</strong>.
-                </p>
-
-                {/* Published Plans Grid */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-800 flex items-center gap-1.5">
-                      <span>🎟️</span> Published Mess Membership Plans ({publishedPlans.length})
-                    </span>
-                    <Link
-                      to="/owner/memberships"
-                      className="text-[11px] font-bold text-orange-600 hover:text-orange-700 hover:underline flex items-center gap-1"
-                    >
-                      Manage Plans ↗
-                    </Link>
-                  </div>
-
-                  {loadingPlans ? (
-                    <div className="p-6 bg-white/70 rounded-2xl border border-orange-100 flex items-center justify-center gap-2 text-xs text-gray-500 font-bold">
-                      <span className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin"></span>
-                      Loading published outlet plans...
-                    </div>
-                  ) : publishedPlans.length === 0 ? (
-                    <div className="p-5 bg-white/90 rounded-2xl border-2 border-dashed border-orange-200 text-center space-y-3">
-                      <span className="text-2xl block">🎟️</span>
-                      <div>
-                        <h4 className="text-xs font-black text-gray-900 uppercase">
-                          No Membership Plans Published Yet
-                        </h4>
-                        <p className="text-[11px] text-gray-500 mt-0.5 max-w-md mx-auto">
-                          This mess branch doesn't have any published membership packages yet. Create plans to link them directly to your thalis.
-                        </p>
-                      </div>
-                      <Link
-                        to="/owner/memberships"
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-xs transition"
-                      >
-                        + Create Membership Plans in Membership Portal 🎟️
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                      {publishedPlans.map((plan) => {
-                        const isSelected = isPlanSelected(plan);
-                        const isVeg = plan.category === "veg";
-                        const isNonVeg = plan.category === "non_veg";
-
-                        return (
-                          <button
-                            key={plan._id}
-                            type="button"
-                            onClick={() => togglePlanEligibility(plan)}
-                            className={`p-3 rounded-2xl text-left border-2 transition-all flex flex-col justify-between space-y-2 relative overflow-hidden group ${
-                              isSelected
-                                ? "bg-white border-orange-500 shadow-xs ring-2 ring-orange-500/20"
-                                : "bg-white/70 border-gray-200/90 hover:border-gray-300 hover:bg-white opacity-70 hover:opacity-100"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1 w-full">
-                              <span
-                                className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
-                                  isVeg
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : isNonVeg
-                                    ? "bg-rose-100 text-rose-800"
-                                    : "bg-purple-100 text-purple-800"
-                                }`}
-                              >
-                                {isVeg ? "🟢 Veg Plan" : isNonVeg ? "🔴 Non-Veg Plan" : "🟣 Combo Plan"}
-                              </span>
-
-                              <div
-                                className={`w-5 h-5 rounded-lg flex items-center justify-center text-xs font-black transition-all ${
-                                  isSelected
-                                    ? "bg-orange-600 text-white shadow-2xs scale-105"
-                                    : "bg-gray-100 text-gray-400 group-hover:bg-gray-200"
-                                }`}
-                              >
-                                {isSelected ? "✓" : "+"}
-                              </div>
-                            </div>
-
-                            <div>
-                              <h4 className="font-extrabold text-xs text-gray-900 leading-tight">
-                                {plan.planName}
-                              </h4>
-                              <p className="text-[10px] text-gray-500 font-bold mt-1">
-                                ₹{plan.price} • {plan.totalTokens} Tokens • {plan.mealsPerDay || 2} meals/day
-                              </p>
-                            </div>
-
-                            <div className="pt-1 border-t border-gray-100 flex items-center justify-between text-[10px]">
-                              <span className={isSelected ? "text-emerald-700 font-extrabold" : "text-gray-400"}>
-                                {isSelected ? "● 1 Token Native Coverage" : "○ Not Linked"}
-                              </span>
-                              <span className="text-gray-400 font-medium">
-                                {plan.frequency || "Daily pass"}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-            {/* Advance Per-Plate Price (Auto-Calculated Live) */}
-            <div className="p-4 bg-orange-50/70 rounded-2xl border border-orange-200/80 flex items-center justify-between">
-              <span className="text-xs font-black uppercase text-gray-900 tracking-wider">
-                Advance Per-Plate Price
-              </span>
-              <div className="flex items-baseline gap-1 bg-white px-4 py-2 rounded-xl border border-orange-200 shadow-2xs">
-                <span className="text-2xl font-black text-orange-600 font-mono">₹{sellingPrice}</span>
-                <span className="text-xs text-gray-500 font-bold">/thali</span>
+            {/* MEAL WINDOW (Both Lunch & Dinner by default) */}
+            <div className="space-y-1.5 pt-1 border-t border-stone-100">
+              <label className="block text-[11px] font-bold uppercase text-stone-500 tracking-wider">
+                Serving Time Window
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: "both", label: "☀️🌙 Both (Lunch & Dinner)" },
+                  { id: "lunch", label: "☀️ Lunch Only" },
+                  { id: "dinner", label: "🌙 Dinner Only" },
+                ].map((slot) => (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => setMealSlot(slot.id)}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border text-center transition cursor-pointer truncate ${
+                      mealSlot === slot.id
+                        ? "bg-stone-900 text-white border-stone-900 shadow-2xs"
+                        : "bg-stone-50 text-stone-600 border-stone-200 hover:border-stone-300"
+                    }`}
+                  >
+                    {slot.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <button
-                type="button"
-                onClick={handleBookmarkTemplate}
-                disabled={loading}
-                className="py-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 font-extrabold text-xs uppercase tracking-wider rounded-xl transition shadow-2xs cursor-pointer"
-              >
-                Save as Recipe ⭐
-              </button>
+            {/* BIG 1-CLICK PUBLISH BUTTON */}
+            <div className="pt-2">
               <button
                 type="button"
                 onClick={handlePublishThali}
                 disabled={loading}
-                className="py-3 bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-xs transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="w-full py-4 bg-orange-600 hover:bg-orange-700 active:scale-[0.98] text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-md shadow-orange-600/20 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {loading ? "Publishing..." : "Publish Live to Menu 🚀"}
+                {loading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    <span>Publishing Live...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>🚀</span>
+                    <span>Publish {thaliName || "Thali"} (₹{sellingPrice})</span>
+                  </>
+                )}
               </button>
             </div>
 

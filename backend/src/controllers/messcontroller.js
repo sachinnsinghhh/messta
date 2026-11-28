@@ -633,6 +633,7 @@ exports.publishThali = async (req, res) => {
       mealType,
       sellingPrice,
       description,
+      imageUrl,
       eligibleTiers,
       allowDirectPurchase,
       allowMembershipRedemption,
@@ -641,14 +642,18 @@ exports.publishThali = async (req, res) => {
       miscellaneousCost,
     } = req.body;
 
+    const safeCat = category || "Veg";
+    const defaultDesc = `Freshly cooked ${safeCat} thali with unlimited chapatis, dal, steamed rice, sabzi, salad & pickle.`;
+
     const newThali = {
       id: `thali_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      name,
-      category: category || "Veg",
+      name: name || `${safeCat} Thali`,
+      category: safeCat,
       mealType: mealType || "both",
-      sellingPrice: Number(sellingPrice),
-      description: description || "",
-      eligibleTiers: eligibleTiers || ["veg", "combo", "all"],
+      sellingPrice: Number(sellingPrice) || 70,
+      description: description || defaultDesc,
+      imageUrl: imageUrl || "",
+      eligibleTiers: eligibleTiers && eligibleTiers.length > 0 ? eligibleTiers : ["all", "veg", "combo", "lite", "non_veg"],
       allowDirectPurchase: allowDirectPurchase !== false,
       allowMembershipRedemption: allowMembershipRedemption !== false,
       benchmarkPlan: benchmarkPlan || "",
