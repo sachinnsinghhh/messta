@@ -108,16 +108,28 @@ export default function OwnerMeals() {
   const [thaliName, setThaliName] = useState("Daily Veg Thali");
   const [mealCategory, setMealCategory] = useState("Veg"); // "Veg", "Non-Veg", "Special", "Lite", "Egg"
   const [mealSlot, setMealSlot] = useState("both"); // "both", "lunch", "dinner"
-  const [sellingPrice, setSellingPrice] = useState(70);
+  const [sellingPrice, setSellingPrice] = useState(65);
   const [description, setDescription] = useState("");
-  const [eligibleTiers, setEligibleTiers] = useState(["veg", "lite", "combo", "all", "non_veg"]);
+  const [eligibleTiers, setEligibleTiers] = useState(["veg", "combo", "all"]);
 
   const handleCategorySelect = (catKey) => {
     setMealCategory(catKey);
     const def = CATEGORY_DEFAULTS[catKey];
     if (def) {
       setThaliName(def.name);
-      setSellingPrice(def.price);
+    }
+    // Auto-select plans matching this category
+    if (publishedPlans && publishedPlans.length > 0) {
+      const isNonVeg = catKey === "Non-Veg";
+      const isEgg = catKey === "Egg";
+      const matchingPlans = publishedPlans.filter((p) => {
+        const pCat = (p.category || "veg").toLowerCase();
+        if (isNonVeg) return pCat.includes("non_veg") || pCat.includes("combo");
+        if (isEgg) return pCat.includes("non_veg") || pCat.includes("combo");
+        return pCat.includes("veg") || pCat.includes("combo");
+      });
+      const matchingKeys = matchingPlans.flatMap((p) => [p._id, p.planName]);
+      setEligibleTiers(matchingKeys.length > 0 ? matchingKeys : ["all"]);
     }
   };
 
@@ -260,6 +272,7 @@ export default function OwnerMeals() {
     const isNonVeg =
       (mealCategory || "").toLowerCase().includes("non-veg") ||
       (mealCategory || "").toLowerCase().includes("non_veg");
+    const isEgg = (mealCategory || "").toLowerCase().includes("egg");
 
     // Filter to only those published plans this thali is included in
     const includedPlans =
@@ -311,11 +324,11 @@ export default function OwnerMeals() {
       // Standalone thali under NO membership plan:
       // User rule: Veg -> 65-70 (₹65), Non-Veg -> 70-78 (₹75)
       isStandalone = true;
-      formulaSellingPrice = isNonVeg ? 75 : 65;
+      formulaSellingPrice = isNonVeg ? 75 : isEgg ? 70 : 65;
       baseCostPerToken = Math.round((formulaSellingPrice / 1.30) * 10) / 10;
       monthlyCost = Math.round(baseCostPerToken * 60);
       totalTokens = 60;
-      planTitle = isNonVeg ? "Standalone Non-Veg (No Plan Linked)" : "Standalone Veg (No Plan Linked)";
+      planTitle = isNonVeg ? "Standalone Non-Veg (No Plan Linked)" : isEgg ? "Standalone Egg (No Plan Linked)" : "Standalone Veg (No Plan Linked)";
     }
 
     const ownerPayout = Math.round((formulaSellingPrice * 0.95) * 100) / 100;
@@ -497,6 +510,13 @@ export default function OwnerMeals() {
     );
   };
 
+  // Automatically sync sellingPrice whenever formula calculation updates
+  useEffect(() => {
+    if (benchmarkDetails.formulaSellingPrice) {
+      setSellingPrice(benchmarkDetails.formulaSellingPrice);
+    }
+  }, [benchmarkDetails.formulaSellingPrice]);
+
   // Publish Thali Live (Fast 3-Step Flow)
   const handlePublishThali = async () => {
     if (!thaliName.trim()) {
@@ -518,13 +538,13 @@ export default function OwnerMeals() {
           name: thaliName.trim(),
           category: mealCategory,
           mealType: mealSlot,
-          sellingPrice: Number(sellingPrice) || catInfo.price,
+          sellingPrice: Number(sellingPrice) || benchmarkDetails.formulaSellingPrice || catInfo.price,
           description: autoDesc,
           imageUrl: catInfo.image,
-          eligibleTiers: ["all", "veg", "combo", "lite", "non_veg"],
+          eligibleTiers: eligibleTiers.length > 0 ? eligibleTiers : ["all", "veg", "combo", "non_veg"],
           allowDirectPurchase: true,
-          allowMembershipRedemption: true,
-          benchmarkPlan: "Standard Plan",
+          allowMembershipRedemption: eligibleTiers.length > 0,
+          benchmarkPlan: benchmarkDetails.planTitle || "Standard Plan",
           items: [],
           miscellaneousCost: 0,
         }),
@@ -1223,11 +1243,110 @@ export default function OwnerMeals() {
               </p>
             </div>
 
-            {/* STEP 3: PRICE WITH QUICK ADJUSTMENT & PRESETS */}
+            {/* STEP 3: MEMBERSHIP PLANS & FORMULA PRICING */}
+            <div className="space-y-3 p-4 bg-orange-50/50 rounded-2xl border border-orange-200/80">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <div>
+                  <label className="block text-xs font-black uppercase text-stone-900 tracking-wider">
+                    3. Valid for Membership Plans
+                  </label>
+                  <p className="text-[11px] text-stone-500">
+                    Select plans that can redeem this thali. Price is auto-calculated using formula: <strong>(Lowest Token Rate) × 1.30</strong>.
+                  </p>
+                </div>
+                {publishedPlans.length > 0 && (
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={handleSelectAllPlans}
+                      className="text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                    <span className="text-stone-300">|</span>
+                    <button
+                      type="button"
+                      onClick={handleClearAllPlans}
+                      className="text-stone-500 hover:text-stone-700 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Plans List */}
+              {loadingPlans ? (
+                <div className="p-3 text-xs text-stone-400 font-medium">Loading membership plans...</div>
+              ) : publishedPlans.length === 0 ? (
+                <div className="p-3 bg-white rounded-xl border border-dashed border-stone-200 text-center text-xs text-stone-500">
+                  No published membership plans found for this mess branch. Defaulting to standard standalone rate.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {publishedPlans.map((plan) => {
+                    const isSelected = isPlanSelected(plan);
+                    const perToken = Math.round(((Number(plan.price) || 3000) / (Number(plan.totalTokens) || 60)) * 10) / 10;
+                    return (
+                      <button
+                        key={plan._id}
+                        type="button"
+                        onClick={() => togglePlanEligibility(plan)}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          isSelected
+                            ? "bg-white border-orange-500 text-stone-900 shadow-2xs ring-1 ring-orange-500/20"
+                            : "bg-white/60 border-stone-200 text-stone-500 hover:border-stone-300 hover:bg-white"
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="text-xs font-bold block truncate">{plan.planName}</span>
+                          <span className="text-[10px] text-stone-400 block">
+                            ₹{plan.price} • {plan.totalTokens} tokens (₹{perToken}/token)
+                          </span>
+                        </div>
+                        <span className={`w-5 h-5 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
+                          isSelected ? "bg-orange-600 text-white" : "bg-stone-100 text-stone-400"
+                        }`}>
+                          {isSelected ? "✓" : "+"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Dynamic Formula Price Status */}
+              <div className="p-2.5 bg-white rounded-xl border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5">
+                <div className="text-stone-700">
+                  <span className="font-bold">Formula Calculation: </span>
+                  {benchmarkDetails.includedPlansCount > 0 ? (
+                    <span>
+                      Lowest base ₹{benchmarkDetails.baseCostPerToken} × 1.30 = <strong className="text-orange-600 font-mono text-sm">₹{benchmarkDetails.formulaSellingPrice}</strong>
+                    </span>
+                  ) : (
+                    <span>
+                      Standalone standard rate = <strong className="text-orange-600 font-mono text-sm">₹{benchmarkDetails.formulaSellingPrice}</strong>
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 font-bold px-2 py-0.5 rounded-md self-start sm:self-auto">
+                  {benchmarkDetails.includedPlansCount > 0
+                    ? `Linked to ${benchmarkDetails.planTitle}`
+                    : "Standalone (No Plan Linked)"}
+                </span>
+              </div>
+            </div>
+
+            {/* STEP 4: PRICE WITH QUICK ADJUSTMENT & PRESETS */}
             <div className="space-y-2">
-              <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
-                3. Plate Price
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
+                  4. Selling Price (₹)
+                </label>
+                <span className="text-[11px] text-stone-400">
+                  Auto-set from formula • Editable
+                </span>
+              </div>
 
               <div className="flex items-center gap-3">
                 <button
