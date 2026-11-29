@@ -133,10 +133,6 @@ export default function OwnerMeals() {
     }
   };
 
-  const adjustPrice = (delta) => {
-    setSellingPrice((prev) => Math.max(30, Number(prev) + delta));
-  };
-
   // Publishing Channels (Direct purchase & Membership Tokens are always enabled for seamless student access)
   const [allowDirectPurchase, setAllowDirectPurchase] = useState(true);
   const [allowMembershipRedemption, setAllowMembershipRedemption] = useState(true);
@@ -529,6 +525,7 @@ export default function OwnerMeals() {
 
     const catInfo = CATEGORY_DEFAULTS[mealCategory] || CATEGORY_DEFAULTS["Veg"];
     const autoDesc = `Freshly cooked ${mealCategory} thali with unlimited chapatis, dal, steamed rice, seasonal sabzi, salad & pickle.`;
+    const finalPrice = benchmarkDetails.formulaSellingPrice || catInfo.price;
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/mess/${activeMessId}/thalis`, {
@@ -538,7 +535,7 @@ export default function OwnerMeals() {
           name: thaliName.trim(),
           category: mealCategory,
           mealType: mealSlot,
-          sellingPrice: Number(sellingPrice) || benchmarkDetails.formulaSellingPrice || catInfo.price,
+          sellingPrice: finalPrice,
           description: autoDesc,
           imageUrl: catInfo.image,
           eligibleTiers: eligibleTiers.length > 0 ? eligibleTiers : ["all", "veg", "combo", "non_veg"],
@@ -554,7 +551,7 @@ export default function OwnerMeals() {
       if (res.ok && data.success) {
         setLocalActives(data.data);
         setFeedback({
-          text: `"${thaliName.trim()}" (₹${sellingPrice}) published live! 🚀`,
+          text: `"${thaliName.trim()}" (₹${finalPrice}) published live! 🚀`,
           type: "success",
         });
         refreshMesses();
@@ -1273,22 +1270,14 @@ export default function OwnerMeals() {
                 placeholder="e.g. Daily Veg Thali, Kolhapuri Chicken, Special Paneer"
                 className="w-full p-3.5 text-sm font-bold bg-stone-50 border border-stone-300 rounded-2xl text-stone-900 focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none transition"
               />
-              <p className="text-[11px] text-stone-400">
-                Tip: Keep it short (e.g. &ldquo;Daily Lunch Thali&rdquo; or &ldquo;Paneer Bhurji Thali&rdquo;).
-              </p>
             </div>
 
             {/* STEP 3: MEMBERSHIP PLANS & FORMULA PRICING */}
             <div className="space-y-3 p-4 bg-orange-50/50 rounded-2xl border border-orange-200/80">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                <div>
-                  <label className="block text-xs font-black uppercase text-stone-900 tracking-wider">
-                    3. Valid for Membership Plans
-                  </label>
-                  <p className="text-[11px] text-stone-500">
-                    Select plans that can redeem this thali. Price is auto-calculated using formula: <strong>(Lowest Token Rate) × 1.30</strong>.
-                  </p>
-                </div>
+              <div className="flex items-center justify-between gap-1">
+                <label className="block text-xs font-black uppercase text-stone-900 tracking-wider">
+                  3. Valid for Membership Plans
+                </label>
                 {publishedPlans.length > 0 && (
                   <div className="flex items-center gap-1.5 text-[11px] font-bold">
                     <button
@@ -1350,90 +1339,24 @@ export default function OwnerMeals() {
                 </div>
               )}
 
-              {/* Dynamic Formula Price Status */}
-              <div className="p-2.5 bg-white rounded-xl border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5">
+              {/* Dynamic Formula Price Status (Locked & Generated from Formula) */}
+              <div className="p-3 bg-white rounded-xl border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 shadow-2xs">
                 <div className="text-stone-700">
-                  <span className="font-bold">Formula Calculation: </span>
+                  <span className="font-bold text-stone-900">Generated Plate Price: </span>
                   {benchmarkDetails.includedPlansCount > 0 ? (
                     <span>
-                      Lowest base ₹{benchmarkDetails.baseCostPerToken} × 1.30 = <strong className="text-orange-600 font-mono text-sm">₹{benchmarkDetails.formulaSellingPrice}</strong>
+                      Lowest base ₹{benchmarkDetails.baseCostPerToken} × 1.30 = <strong className="text-orange-600 font-mono text-base font-black">₹{benchmarkDetails.formulaSellingPrice}</strong>
                     </span>
                   ) : (
                     <span>
-                      Standalone standard rate = <strong className="text-orange-600 font-mono text-sm">₹{benchmarkDetails.formulaSellingPrice}</strong>
+                      Standalone standard rate = <strong className="text-orange-600 font-mono text-base font-black">₹{benchmarkDetails.formulaSellingPrice}</strong>
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 font-bold px-2 py-0.5 rounded-md self-start sm:self-auto">
-                  {benchmarkDetails.includedPlansCount > 0
-                    ? `Linked to ${benchmarkDetails.planTitle}`
-                    : "Standalone (No Plan Linked)"}
+                <span className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 font-bold px-2.5 py-1 rounded-md self-start sm:self-auto flex items-center gap-1">
+                  <span>🔒</span>
+                  <span>{benchmarkDetails.includedPlansCount > 0 ? `Auto-calculated (${benchmarkDetails.planTitle})` : "Standalone"}</span>
                 </span>
-              </div>
-            </div>
-
-            {/* STEP 4: PRICE WITH QUICK ADJUSTMENT & PRESETS */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
-                  4. Selling Price (₹)
-                </label>
-                <span className="text-[11px] text-stone-400">
-                  Auto-set from formula • Editable
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => adjustPrice(-5)}
-                  className="w-12 h-12 rounded-2xl border-2 border-stone-200 bg-stone-50 hover:bg-stone-100 active:scale-95 text-stone-700 font-bold text-lg flex items-center justify-center cursor-pointer transition shadow-2xs"
-                  title="Decrease ₹5"
-                >
-                  –
-                </button>
-
-                <div className="flex-1 relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 font-bold text-lg">
-                    ₹
-                  </span>
-                  <input
-                    type="number"
-                    min="30"
-                    max="500"
-                    value={sellingPrice}
-                    onChange={(e) => setSellingPrice(Number(e.target.value) || 0)}
-                    className="w-full pl-9 pr-4 py-3 text-xl font-black bg-stone-50 border-2 border-stone-300 rounded-2xl text-stone-900 focus:bg-white focus:border-orange-500 focus:outline-none transition"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => adjustPrice(5)}
-                  className="w-12 h-12 rounded-2xl border-2 border-stone-200 bg-stone-50 hover:bg-stone-100 active:scale-95 text-stone-700 font-bold text-lg flex items-center justify-center cursor-pointer transition shadow-2xs"
-                  title="Increase ₹5"
-                >
-                  +
-                </button>
-              </div>
-
-              {/* Quick Price Presets */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wide">Common:</span>
-                {[60, 70, 80, 90, 100, 120].map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setSellingPrice(p)}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                      Number(sellingPrice) === p
-                        ? "bg-orange-600 text-white border-orange-600 shadow-2xs"
-                        : "bg-white text-stone-600 border-stone-200 hover:border-orange-300 hover:text-orange-600"
-                    }`}
-                  >
-                    ₹{p}
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -1480,7 +1403,7 @@ export default function OwnerMeals() {
                 ) : (
                   <>
                     <span>🚀</span>
-                    <span>Publish {thaliName || "Thali"} (₹{sellingPrice})</span>
+                    <span>Publish {thaliName || "Thali"} (₹{benchmarkDetails.formulaSellingPrice})</span>
                   </>
                 )}
               </button>
