@@ -21,22 +21,6 @@ const CATEGORY_DEFAULTS = {
     desc: "Chicken / Mutton / Sukka",
     image: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80",
   },
-  "Special": {
-    name: "Deluxe Feast Thali",
-    price: 100,
-    emoji: "⭐",
-    label: "Special Deluxe",
-    desc: "Paneer / Sweet / Extra",
-    image: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80",
-  },
-  "Lite": {
-    name: "Lite Student Meal",
-    price: 50,
-    emoji: "🥗",
-    label: "Lite Veg",
-    desc: "Quick & Light 2 Roti",
-    image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
-  },
   "Egg": {
     name: "Egg Curry Thali",
     price: 80,
@@ -1180,18 +1164,16 @@ export default function OwnerMeals() {
               </p>
             </div>
 
-            {/* STEP 1: CHOOSE DIETARY TYPE (5 Big Colorful Pill Buttons) */}
+            {/* STEP 1: CHOOSE DIETARY TYPE (Just Veg, Non-Veg, Egg) */}
             <div className="space-y-2">
               <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
                 1. Select Thali Category
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
                 {[
                   { id: "Veg", label: "Pure Veg", emoji: "🟢", desc: "Dal, Sabzi, Roti, Rice", bg: "hover:bg-emerald-50", active: "bg-emerald-50 border-emerald-600 text-emerald-950 ring-2 ring-emerald-500/20" },
                   { id: "Non-Veg", label: "Non-Veg", emoji: "🔴", desc: "Chicken / Mutton / Sukka", bg: "hover:bg-rose-50", active: "bg-rose-50 border-rose-600 text-rose-950 ring-2 ring-rose-500/20" },
-                  { id: "Special", label: "Special Deluxe", emoji: "⭐", desc: "Paneer / Sweet / Extra", bg: "hover:bg-amber-50", active: "bg-amber-50 border-amber-600 text-amber-950 ring-2 ring-amber-500/20" },
-                  { id: "Lite", label: "Lite Meal", emoji: "🥗", desc: "Quick & Light 2 Roti", bg: "hover:bg-teal-50", active: "bg-teal-50 border-teal-600 text-teal-950 ring-2 ring-teal-500/20" },
-                  { id: "Egg", label: "Egg Thali", emoji: "🥚", desc: "Egg Curry & Roti/Rice", bg: "hover:bg-yellow-50", active: "bg-yellow-50 border-yellow-600 text-yellow-950 ring-2 ring-yellow-500/20" },
+                  { id: "Egg", label: "Egg Thali", emoji: "🥚", desc: "Egg Curry & Roti/Rice", bg: "hover:bg-amber-50", active: "bg-amber-50 border-amber-600 text-amber-950 ring-2 ring-amber-500/20" },
                 ].map((item) => {
                   const isSelected = mealCategory === item.id;
                   return (
@@ -1199,14 +1181,14 @@ export default function OwnerMeals() {
                       key={item.id}
                       type="button"
                       onClick={() => handleCategorySelect(item.id)}
-                      className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between space-y-1 ${
+                      className={`p-3 sm:p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between space-y-1.5 ${
                         isSelected
                           ? item.active + " shadow-xs scale-[1.01]"
                           : "bg-stone-50/70 border-stone-200 text-stone-700 " + item.bg
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-base">{item.emoji}</span>
+                        <span className="text-base sm:text-lg">{item.emoji}</span>
                         <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ${
                           isSelected ? "bg-stone-900 text-white border-stone-900" : "border-stone-300 text-transparent"
                         }`}>
@@ -1214,8 +1196,8 @@ export default function OwnerMeals() {
                         </span>
                       </div>
                       <div>
-                        <span className="text-xs font-black block leading-tight">{item.label}</span>
-                        <span className="text-[10px] text-stone-400 block leading-tight mt-0.5">{item.desc}</span>
+                        <span className="text-xs sm:text-sm font-black block leading-tight">{item.label}</span>
+                        <span className="text-[10px] sm:text-[11px] text-stone-400 block leading-tight mt-0.5 truncate">{item.desc}</span>
                       </div>
                     </button>
                   );
