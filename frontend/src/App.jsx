@@ -42,9 +42,9 @@ function RootGateway() {
     return <Navigate to="/admin/finance" replace />;
   }
 
-  // If Mess Partner/Owner, direct to Partner Framework
+  // If Mess Partner/Owner, direct straight to Daily Menu Publisher (5-second habit workflow)
   if (activeRole === "owner") {
-    return <Navigate to="/owner" replace />;
+    return <Navigate to="/owner/meals" replace />;
   }
 
   // If Student/Customer, direct to Student Framework

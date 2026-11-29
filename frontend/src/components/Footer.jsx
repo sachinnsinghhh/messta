@@ -51,11 +51,11 @@ export default function Footer() {
               Mess Partners
             </h4>
             <div className="flex flex-col space-y-1.5 text-xs text-gray-500">
-              <Link to="/owner" className="hover:text-orange-600 transition">
-                Partner Dashboard
-              </Link>
               <Link to="/owner/meals" className="hover:text-orange-600 transition">
-                Daily Menus & Pricing
+                Daily Menu Publishing
+              </Link>
+              <Link to="/owner" className="hover:text-orange-600 transition">
+                Live Counter & Mess Setup
               </Link>
               <Link to="/owner/memberships" className="hover:text-orange-600 transition">
                 Monthly Pass Subscriptions

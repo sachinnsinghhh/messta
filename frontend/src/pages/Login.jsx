@@ -39,9 +39,9 @@ export default function Login() {
   useEffect(() => {
     if (currentUser) {
       if (activeRole === "admin") {
-        navigate("/owner", { replace: true });
+        navigate("/admin/finance", { replace: true });
       } else if (activeRole === "owner") {
-        navigate("/owner", { replace: true });
+        navigate("/owner/meals", { replace: true });
       } else {
         navigate("/", { replace: true });
       }
@@ -78,7 +78,7 @@ export default function Login() {
       if (selectedPortal === "admin") {
         navigate("/admin/finance", { replace: true });
       } else if (selectedPortal === "owner") {
-        navigate("/owner", { replace: true });
+        navigate("/owner/meals", { replace: true });
       } else {
         navigate("/", { replace: true });
       }
@@ -121,7 +121,7 @@ export default function Login() {
       if (selectedPortal === "admin") {
         navigate("/admin/finance", { replace: true });
       } else if (selectedPortal === "owner") {
-        navigate("/owner", { replace: true });
+        navigate("/owner/meals", { replace: true });
       } else {
         navigate("/", { replace: true });
       }

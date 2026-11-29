@@ -30,7 +30,7 @@ export default function Navbar() {
           {/* Brand Logo & Location */}
           <div className="flex items-center gap-4">
             <Link
-              to={activeRole === "admin" ? "/admin/finance" : activeRole === "owner" ? "/owner" : "/"}
+              to={activeRole === "admin" ? "/admin/finance" : activeRole === "owner" ? "/owner/meals" : "/"}
               className="flex items-center gap-2.5 group"
             >
               <img
@@ -59,20 +59,20 @@ export default function Navbar() {
               {(activeRole === "owner" || location.pathname.startsWith("/owner")) ? (
                 <>
                   <Link
-                    to="/owner"
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                      isActive("/owner") ? "bg-orange-50 text-orange-600" : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
-                    }`}
-                  >
-                    Live Counter
-                  </Link>
-                  <Link
                     to="/owner/meals"
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       isActive("/owner/meals") ? "bg-orange-50 text-orange-600" : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
                     }`}
                   >
                     Daily Menu
+                  </Link>
+                  <Link
+                    to="/owner"
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      isActive("/owner") ? "bg-orange-50 text-orange-600" : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
+                    }`}
+                  >
+                    Live Counter
                   </Link>
                   <Link
                     to="/owner/memberships"
@@ -266,18 +266,18 @@ export default function Navbar() {
           {(activeRole === "owner" || location.pathname.startsWith("/owner")) ? (
             <div className="flex flex-col gap-1.5">
               <Link
-                to="/owner"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-gray-700 hover:text-orange-600 py-1.5"
-              >
-                Live Counter
-              </Link>
-              <Link
                 to="/owner/meals"
                 onClick={() => setMobileMenuOpen(false)}
                 className="text-sm font-medium text-gray-700 hover:text-orange-600 py-1.5"
               >
                 Daily Menu & Pricing
+              </Link>
+              <Link
+                to="/owner"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-sm font-medium text-gray-700 hover:text-orange-600 py-1.5"
+              >
+                Live Counter & Mess Setup
               </Link>
               <Link
                 to="/owner/memberships"

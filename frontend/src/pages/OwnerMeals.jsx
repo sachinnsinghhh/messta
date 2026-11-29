@@ -678,8 +678,8 @@ export default function OwnerMeals() {
           </h1>
         </div>
 
-        {/* Outlet Switcher */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Outlet Switcher & Branch Management */}
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={activeMessId}
             onChange={(e) => switchMess(e.target.value)}
@@ -687,14 +687,49 @@ export default function OwnerMeals() {
             aria-label="Active Outlet Branch"
             className="bg-stone-50 border border-stone-300 text-stone-900 text-xs font-medium py-2 px-3.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
           >
-            {allMesses.map((m) => (
-              <option key={m._id || m.id} value={m._id || m.id}>
-                {m.name} ({m.locality})
-              </option>
-            ))}
+            {allMesses.length === 0 ? (
+              <option value="">No Outlets Registered</option>
+            ) : (
+              allMesses.map((m) => (
+                <option key={m._id || m.id} value={m._id || m.id}>
+                  {m.name} ({m.locality})
+                </option>
+              ))
+            )}
           </select>
+
+          <Link
+            to="/owner"
+            className="px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-medium rounded-lg transition flex items-center gap-1.5 border border-stone-300 shadow-2xs"
+            title="Go to Live Counter, QR Scanner & Outlet Profile"
+          >
+            <svg className="w-3.5 h-3.5 text-stone-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+            </svg>
+            <span>Manage Outlets</span>
+          </Link>
         </div>
       </div>
+
+      {/* ── FIRST-TIME ONBOARDING NOTICE (If owner has not added any mess yet) ── */}
+      {!loadingMesses && allMesses.length === 0 && (
+        <div className="bg-orange-50/80 border border-orange-200 rounded-3xl p-7 text-center space-y-3 animate-in fade-in duration-300">
+          <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mx-auto text-2xl font-bold">
+            🍽️
+          </div>
+          <h3 className="text-lg font-bold text-stone-900">Welcome to Messta Partner Portal!</h3>
+          <p className="text-xs sm:text-sm text-stone-600 max-w-md mx-auto">
+            You haven&apos;t registered your mess branch yet. Set up your mess profile once to start publishing daily menus and receiving student bookings.
+          </p>
+          <Link
+            to="/owner"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-sm transition"
+          >
+            <span>Register Mess Branch Now</span>
+            <span>&rarr;</span>
+          </Link>
+        </div>
+      )}
 
       {/* Navigation Tabs Bar */}
       <div className="flex flex-wrap gap-2 border-b border-stone-200 pb-2">
