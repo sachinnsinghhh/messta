@@ -630,7 +630,7 @@ export default function MessDetail() {
                         <button
                           type="button"
                           onClick={() => handleInitiateBooking(thali)}
-                          className="w-full py-2.5 bg-gray-900 hover:bg-black text-white font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 active:scale-98 cursor-pointer"
+                          className="w-full py-2.5 bg-brand-primary font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 active:scale-98 cursor-pointer"
                         >
                           <span>{coversThali ? "Redeem 1 Token (₹0)" : `Book Plate (₹${thali.sellingPrice})`}</span>
                           <span>→</span>

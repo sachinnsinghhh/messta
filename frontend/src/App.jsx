@@ -16,6 +16,7 @@ import PaymentStatus from "./pages/PaymentStatus";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { PwaProvider } from "./context/PwaContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { useAuth } from "./context/useAuth";
 
 // Root Gateway: Directs unauthenticated visitors to Login first,
@@ -54,10 +55,11 @@ function RootGateway() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <PwaProvider>
-          <Layout>
-            <Routes>
+      <ThemeProvider>
+        <AuthProvider>
+          <PwaProvider>
+            <Layout>
+              <Routes>
             {/* First Screen Gateway: redirects to Login if unauthenticated */}
             <Route path="/" element={<RootGateway />} />
 
@@ -161,9 +163,10 @@ export default function App() {
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </Layout>
-      </PwaProvider>
-    </AuthProvider>
-  </BrowserRouter>
+          </Layout>
+        </PwaProvider>
+      </AuthProvider>
+      </ThemeProvider>
+    </BrowserRouter>
   );
 }

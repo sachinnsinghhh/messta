@@ -2,10 +2,12 @@ import { API_BASE_URL } from "../config/api";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { useTheme } from "../context/useTheme";
 import DynamicQRModal from "../components/DynamicQRModal";
 
 export default function StudentMembership() {
   const { currentUser } = useAuth();
+  const { isDark } = useTheme();
   const [messes, setMesses] = useState([]);
   const [selectedMessId, setSelectedMessId] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -214,7 +216,13 @@ export default function StudentMembership() {
     <div className="min-h-screen bg-gray-50/70 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-5 sm:space-y-8">
       
       {/* ── TOP HERO HEADER & OUTLET SELECTION ── */}
-      <div className="bg-gradient-to-br from-orange-600 via-orange-700 to-amber-700 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-sm space-y-4 sm:space-y-6">
+      <div
+        className={`rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-sm space-y-4 sm:space-y-6 text-white ${
+          isDark
+            ? "bg-gradient-to-br from-[#181A20] via-[#14161B] to-[#26140D] border border-[#2B2F3A]"
+            : "bg-gradient-to-br from-[#0F3D2E] via-[#144C39] to-[#0B2E22]"
+        }`}
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <span className="text-[10px] font-black uppercase tracking-widest bg-white/20 text-white px-2.5 py-1 rounded-full backdrop-blur-sm">
@@ -313,25 +321,31 @@ export default function StudentMembership() {
               </div>
 
               {/* Visual Holographic Digital Card */}
-              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 via-gray-800 to-orange-950 text-white p-5 shadow-md border border-gray-700/60 space-y-4">
+              <div
+                className={`relative overflow-hidden rounded-2xl text-white p-5 shadow-md space-y-4 ${
+                  isDark
+                    ? "bg-gradient-to-br from-[#1E2028] via-[#14161C] to-[#090A0D] border border-[#2B2F3A]"
+                    : "bg-gradient-to-br from-[#0F3D2E] via-[#134B39] to-[#08241B] border border-[#1E5B46]"
+                }`}
+              >
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-orange-400 tracking-wider">
+                    <span className={`text-[11px] font-bold tracking-wide ${isDark ? "text-[#FF6B2C]" : "text-amber-300"}`}>
                       {activeMessObj?.name || "Messta Partner Outlet"}
                     </span>
-                    <h3 className="text-lg font-black tracking-tight mt-0.5">
+                    <h3 className="text-lg font-bold tracking-tight mt-0.5 text-white">
                       {mySubscription.planName}
                     </h3>
-                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 bg-orange-500/20 text-orange-300 rounded border border-orange-500/30">
+                    <span className="inline-block mt-1 text-xs font-medium px-2 py-0.5 bg-white/10 text-white/90 rounded border border-white/15">
                       {mySubscription.category} • {mySubscription.frequency}
                     </span>
                   </div>
 
                   <span
-                    className={`text-[9px] uppercase font-black px-2.5 py-0.5 rounded-full ${
+                    className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                       mySubscription.status === "active"
-                        ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                        : "bg-red-500/20 text-red-400 border border-red-500/30"
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                        : "bg-red-500/20 text-red-300 border border-red-500/30"
                     }`}
                   >
                     {mySubscription.status}
@@ -340,15 +354,19 @@ export default function StudentMembership() {
 
                 {/* Token Burn-down Progress Meter */}
                 <div className="space-y-1.5 pt-2">
-                  <div className="flex justify-between text-xs font-black">
-                    <span className="text-gray-400 text-[10px] uppercase tracking-wider">Remaining Balance</span>
-                    <span className="text-orange-400">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span className="text-white/70">Remaining Balance</span>
+                    <span className={isDark ? "text-[#FF6B2C]" : "text-amber-300"}>
                       {mySubscription.remainingTokens} / {mySubscription.totalTokens} Tokens
                     </span>
                   </div>
-                  <div className="w-full bg-gray-700/80 h-2.5 rounded-full overflow-hidden">
+                  <div className="w-full bg-white/15 h-2.5 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-orange-500 to-amber-400 rounded-full transition-all duration-500"
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        isDark
+                          ? "bg-gradient-to-r from-[#FF4D00] to-[#FF8A57]"
+                          : "bg-gradient-to-r from-[#E87A1E] to-amber-300"
+                      }`}
                       style={{
                         width: `${(mySubscription.remainingTokens / mySubscription.totalTokens) * 100}%`,
                       }}
@@ -790,7 +808,7 @@ export default function StudentMembership() {
               {selectedMessId && (
                 <Link
                   to={`/mess/${selectedMessId}#passes`}
-                  className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>View {activeMessObj?.name || "Mess"} Passes & Menu</span>
                   <span>→</span>

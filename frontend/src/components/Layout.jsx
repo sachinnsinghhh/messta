@@ -36,7 +36,7 @@ export default function Layout({ children }) {
   }, [currentUser, activeRole]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50/50 text-gray-900 selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--brand-primary)] selection:text-white">
       <Navbar />
       <main className={`flex-1 ${currentUser ? "pb-20 md:pb-0" : ""}`}>{children}</main>
       <Footer />

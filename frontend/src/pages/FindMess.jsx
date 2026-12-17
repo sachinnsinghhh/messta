@@ -231,7 +231,7 @@ export default function FindMess() {
               onClick={() => setSelectedCuisine(c)}
               className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                 selectedCuisine === c
-                  ? "bg-gray-900 text-white"
+                  ? "bg-brand-primary"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
               }`}
             >

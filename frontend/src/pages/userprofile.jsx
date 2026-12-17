@@ -93,7 +93,7 @@ export default function UserProfile() {
       {/* ── PROFILE HEADER CARD ── */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/80 p-4 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 text-white font-black text-2xl flex items-center justify-center uppercase shadow-sm">
+          <div className="w-16 h-16 rounded-2xl bg-brand-primary font-black text-2xl flex items-center justify-center uppercase shadow-sm">
             {currentUser?.email?.[0] || "S"}
           </div>
 

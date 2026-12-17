@@ -327,10 +327,13 @@ export default function Home() {
   }, [allMesses, userLocation, radiusKm, selectedCategory]);
 
   return (
-    <div className="min-h-screen bg-white pb-8 md:pb-24 space-y-6 sm:space-y-12">
+    <div className="min-h-screen bg-[var(--bg-canvas)] pb-8 md:pb-24 space-y-6 sm:space-y-12">
       
       {/* ── CLEAN MOBILE-FIRST DISCOVERY HEADER ── */}
-      <section className="bg-gradient-to-b from-orange-50/70 via-orange-50/20 to-white text-gray-900 py-4 sm:py-12 px-3 sm:px-6 lg:px-8 border-b border-gray-100">
+      <section
+        style={{ background: "var(--hero-gradient)", borderColor: "var(--border-subtle)" }}
+        className="text-gray-900 py-4 sm:py-12 px-3 sm:px-6 lg:px-8 border-b"
+      >
         <div className="max-w-4xl mx-auto text-center space-y-3 sm:space-y-5">
 
           {/* Logo Showcase (Desktop/Tablet) */}
@@ -547,7 +550,7 @@ export default function Home() {
               onClick={() => setSelectedCategory(cat.id)}
               className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 selectedCategory === cat.id
-                  ? "bg-stone-900 text-white shadow-sm"
+                  ? "bg-brand-primary shadow-sm"
                   : "bg-white hover:bg-stone-100 text-stone-700 border border-stone-200"
               }`}
             >

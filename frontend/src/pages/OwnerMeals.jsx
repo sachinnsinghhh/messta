@@ -1347,7 +1347,7 @@ export default function OwnerMeals() {
                     onClick={() => setMealSlot(slot.id)}
                     className={`py-2.5 sm:py-2 px-2 sm:px-2.5 rounded-xl text-xs font-bold border text-center transition cursor-pointer ${
                       mealSlot === slot.id
-                        ? "bg-stone-900 text-white border-stone-900 shadow-2xs"
+                        ? "bg-brand-primary border-transparent shadow-2xs"
                         : "bg-stone-50 text-stone-600 border-stone-200 hover:border-stone-300"
                     }`}
                   >

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { usePwa } from "../context/PwaContext";
+import ThemeToggle from "./ThemeToggle";
 import messtaIcon from "../assets/messta-icon.png";
 
 export default function Navbar() {
@@ -23,7 +24,10 @@ export default function Navbar() {
   const isActive = (path) => location.pathname === path;
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
+    <header
+      style={{ backgroundColor: "var(--nav-bg)", borderColor: "var(--border-subtle)" }}
+      className="sticky top-0 z-50 backdrop-blur-md border-b shadow-xs"
+    >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-14 md:h-16">
           
@@ -164,8 +168,11 @@ export default function Navbar() {
             </nav>
           )}
 
-          {/* Right Action Tools: User info, Logout & Install App */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* Right Action Tools: Theme Toggle, Install App, User info & Logout */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            {/* 1-Tap Cardamom Light / Obsidian Dark Switch */}
+            <ThemeToggle compact />
+
             {/* Direct PWA Install Button (Always visible: active to install, or disabled if already installed) */}
             {isInstalled ? (
               <button

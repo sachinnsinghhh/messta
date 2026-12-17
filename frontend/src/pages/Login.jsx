@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { usePwa } from "../context/PwaContext";
+import ThemeToggle from "../components/ThemeToggle";
 import messtaIcon from "../assets/messta-icon.png";
 import { SUPER_ADMIN_KEY } from "../config/adminSecurity";
 
@@ -139,8 +140,11 @@ export default function Login() {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] flex items-center justify-center py-5 sm:py-12 px-3 sm:px-6 lg:px-8 bg-[#FAF7F2]">
       
-      {/* ── HUMANIZED FOOD-TECH LOGIN CARD (ZOMATO/SWIGGY STANDARD) ── */}
-      <div className="w-full max-w-md bg-white rounded-2xl sm:rounded-3xl border border-gray-100 shadow-xl p-5 sm:p-9 space-y-5 sm:space-y-6">
+      {/* ── HUMANIZED FOOD-TECH LOGIN CARD ── */}
+      <div className="relative w-full max-w-md bg-white rounded-2xl sm:rounded-3xl border border-gray-100 shadow-xl p-5 sm:p-9 space-y-5 sm:space-y-6">
+        <div className="absolute top-4 right-4 sm:top-5 sm:right-5">
+          <ThemeToggle compact />
+        </div>
         
         {/* Official Brand Logo & Welcome */}
         <div className="text-center space-y-2">
@@ -170,7 +174,7 @@ export default function Login() {
         <div className={`rounded-2xl p-3 flex items-center justify-between gap-3 shadow-xs border transition ${
           isInstalled
             ? "bg-gray-50/90 border-gray-200"
-            : "bg-gradient-to-r from-orange-50 via-amber-50/60 to-orange-50 border-orange-200/90"
+            : "bg-orange-50 border-orange-200/90"
         }`}>
           <div className="flex items-center gap-2.5 text-left">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 shadow-xs ${

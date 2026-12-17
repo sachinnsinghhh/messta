@@ -162,7 +162,7 @@ export default function PhonePeUpiModal({
               </div>
 
               {/* Token Display */}
-              <div className="p-5 bg-gradient-to-br from-orange-50 to-amber-50 border-2 border-dashed border-orange-300 rounded-2xl space-y-1.5">
+              <div className="p-5 bg-orange-50 border-2 border-dashed border-orange-300 rounded-2xl space-y-1.5">
                 <span className="text-[10px] uppercase font-black text-orange-600 tracking-wider block">
                   Counter Pickup Token
                 </span>
