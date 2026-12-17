@@ -426,90 +426,39 @@ export default function MessDetail() {
             </div>
           )}
 
-          {/* ═══════════════════════════════════════════════════════════ */}
-          {/* ── ADVANCE BOOKING & CUT-OFF TIMING CARD ── */}
-          {/* ═══════════════════════════════════════════════════════════ */}
-          <div className="p-5 rounded-2xl bg-white border border-stone-200 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center text-lg shrink-0">
-                  🗓️
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-semibold text-stone-500 uppercase tracking-wider">
-                      Advance Booking
-                    </span>
-                    <span className="text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-md">
-                      Tomorrow Only
-                    </span>
-                  </div>
-                  <h3 className="text-base font-bold text-stone-900 tracking-tight mt-0.5">
-                    Reserve Your Meal for Tomorrow
-                  </h3>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-[11px] text-stone-500 bg-stone-50 px-2.5 py-1 rounded-lg border border-stone-200 self-start sm:self-auto">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>Fresh kitchen preparation</span>
-              </div>
+          {/* ── ADVANCE BOOKING CUT-OFF SUMMARY (COMPACT) ── */}
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-stone-900">
+                Tomorrow&apos;s Booking Cut-offs
+              </h3>
+              <span className="text-xs text-stone-500">Prepared fresh daily</span>
             </div>
 
-            <p className="text-xs text-stone-500 leading-relaxed">
-              Meals are prepared fresh daily based on advance reservations. Please book before the daily cut-off times:
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200/90 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-base">☀️</span>
-                  <div>
-                    <span className="font-semibold text-stone-900 block text-xs">Tomorrow&apos;s Lunch</span>
-                    <span className="text-[11px] text-stone-500">
-                      Closes tonight at {formatTime12h(mess?.advanceBookingConfig?.lunchCutOffTime || "22:00")}
-                    </span>
-                  </div>
-                </div>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white text-stone-700 border border-stone-200 shadow-2xs">
-                  Night before
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-white border border-stone-200/80">
+                <span className="font-semibold text-stone-900 block">☀️ Lunch</span>
+                <span className="text-xs text-stone-500">
+                  Tonight {formatTime12h(mess?.advanceBookingConfig?.lunchCutOffTime || "22:00")}
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200/90 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-base">🌙</span>
-                  <div>
-                    <span className="font-semibold text-stone-900 block text-xs">Tomorrow&apos;s Dinner</span>
-                    <span className="text-[11px] text-stone-500">
-                      Closes tomorrow at {formatTime12h(mess?.advanceBookingConfig?.dinnerCutOffTime || "14:00")}
-                    </span>
-                  </div>
-                </div>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white text-stone-700 border border-stone-200 shadow-2xs">
-                  Same day afternoon
+              <div className="p-2.5 sm:p-3 rounded-xl bg-white border border-stone-200/80">
+                <span className="font-semibold text-stone-900 block">🌙 Dinner</span>
+                <span className="text-xs text-stone-500">
+                  Tomorrow {formatTime12h(mess?.advanceBookingConfig?.dinnerCutOffTime || "14:00")}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* ═══════════════════════════════════════════════════════════ */}
-          {/* ── STEP 1: CHOOSE MEAL SESSION (LUNCH / DINNER) ── */}
-          {/* ═══════════════════════════════════════════════════════════ */}
-          <div className="space-y-4">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-md">
-                Step 1
-              </span>
-              <h2 className="text-lg font-bold text-stone-900 tracking-tight mt-1.5">
-                Choose Meal Session
-              </h2>
-              <p className="text-xs text-stone-500">
-                Select your dining session to view today&apos;s published thalis and capacity.
-              </p>
-            </div>
+          {/* ── CHOOSE MEAL SESSION (LUNCH / DINNER) ── */}
+          <div className="space-y-3">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900">
+              Select Meal Session
+            </h2>
 
-            <div className={`grid ${mealSpreads.length >= 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"} gap-2.5 sm:gap-4`}>
+            <div className={`grid ${mealSpreads.length >= 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"} gap-2.5 sm:gap-3`}>
               {mealSpreads.map((spread) => {
                 const stats = getSpreadStats(spread.id);
                 const isSelected = selectedMeal === spread.id;
@@ -517,56 +466,44 @@ export default function MessDetail() {
                   <div
                     key={spread.id}
                     onClick={() => setSelectedMeal(spread.id)}
-                    className={`p-5 rounded-2xl border cursor-pointer transition-all ${
+                    className={`p-3.5 sm:p-4 rounded-2xl border cursor-pointer transition-all ${
                       isSelected
-                        ? "border-orange-600 bg-orange-50/40 shadow-xs ring-1 ring-orange-500"
-                        : "border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/40"
+                        ? "border-orange-600 bg-orange-50/50 ring-1 ring-orange-500"
+                        : "border-stone-200 bg-white hover:border-stone-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-2xl">{spread.icon || "🍽️"}</span>
-                        <div>
-                          <h3 className="font-bold text-sm text-stone-900">{spread.name}</h3>
-                          <span className="text-[11px] text-stone-500 font-medium">{spread.timing}</span>
-                        </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
+                          <span>{spread.icon || "🍽️"}</span>
+                          <span className="truncate">{spread.name}</span>
+                        </h3>
+                        <span className="text-xs text-stone-500 block mt-0.5">{spread.timing}</span>
                       </div>
                       <span
-                        className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                           stats.remaining === 0
-                            ? "bg-rose-50 text-rose-700 border-rose-200"
-                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            ? "bg-rose-50 text-rose-700"
+                            : "bg-emerald-50 text-emerald-700"
                         }`}
                       >
-                        {stats.remaining === 0 ? "Full" : `${stats.remaining} Left`}
+                        {stats.remaining === 0 ? "Full" : `${stats.remaining}`}
                       </span>
                     </div>
-                    {spread.description && (
-                      <p className="text-xs text-stone-500 leading-relaxed line-clamp-2 mt-1">
-                        {spread.description}
-                      </p>
-                    )}
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* ═══════════════════════════════════════════════════════════ */}
-          {/* ── STEP 2: SELECT THALI / MEAL OPTION ── */}
-          {/* ═══════════════════════════════════════════════════════════ */}
-          <div className="space-y-4 pt-2">
+          {/* ── AVAILABLE DAILY THALIS ── */}
+          <div className="space-y-3 pt-1">
             <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md">
-                  Step 2
-                </span>
-                <h3 className="text-base font-black text-gray-900 mt-1 uppercase tracking-wider">
-                  Browse Available Daily Thalis ({availableThalis.length})
-                </h3>
-              </div>
-              <span className="text-[10px] font-black text-orange-600 uppercase bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
-                {(mealSpreads.find((s) => s.id === selectedMeal)?.name || selectedMeal).toUpperCase()}
+              <h3 className="text-base sm:text-lg font-bold text-gray-900">
+                Today&apos;s Menu ({availableThalis.length})
+              </h3>
+              <span className="text-xs font-semibold text-orange-600">
+                {mealSpreads.find((s) => s.id === selectedMeal)?.name || selectedMeal}
               </span>
             </div>
 
@@ -645,95 +582,57 @@ export default function MessDetail() {
                     return (
                       <div
                         key={thali.id || thali._id}
-                        className="bg-white p-4 sm:p-5 rounded-3xl border border-gray-200 hover:border-orange-400 hover:shadow-sm transition-all flex flex-col justify-between space-y-3.5 group"
+                        className="bg-white p-4 rounded-2xl border border-gray-200 hover:border-orange-300 transition-all flex flex-col justify-between space-y-3 group"
                       >
                         {/* Food Image Banner */}
                         {(thali.imageUrl || CATEGORY_FALLBACK_IMAGES[thali.category]) && (
-                          <div className="w-full h-36 rounded-2xl overflow-hidden relative bg-stone-100">
+                          <div className="w-full h-36 rounded-xl overflow-hidden relative bg-stone-100">
                             <img
                               src={thali.imageUrl || CATEGORY_FALLBACK_IMAGES[thali.category] || CATEGORY_FALLBACK_IMAGES["Veg"]}
                               alt={thali.name}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               loading="lazy"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                            <span className="absolute bottom-2 left-2 text-[10px] font-bold text-white bg-black/45 backdrop-blur-xs px-2 py-0.5 rounded-md flex items-center gap-1">
-                              <span>♾️</span> Unlimited Roti & Rice Included
-                            </span>
                           </div>
                         )}
 
-                        <div className="space-y-3">
-                          <div className="flex justify-between items-start">
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-start gap-2">
                             <div>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span
-                                  className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
-                                    thali.category === "Non-Veg"
-                                      ? "bg-red-100 text-red-700"
-                                      : "bg-emerald-100 text-emerald-800"
-                                  }`}
-                                >
-                                  {thali.category}
-                                </span>
-                                {allowDirect && (
-                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200">
-                                    🛍️ Walk-In
-                                  </span>
-                                )}
-                                {allowRedeem && (
-                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    🎟️ 1 Token Pass
-                                  </span>
-                                )}
-                              </div>
-                              <h4 className="font-black text-base text-gray-900 mt-1">{thali.name}</h4>
-                            </div>
-                            <div className="text-right">
-                              <span className="text-xl font-black text-orange-600 block">₹{thali.sellingPrice}</span>
-                              <span className="text-[9px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                Save ~35% vs Walk-In
+                              <span
+                                className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-md ${
+                                  thali.category === "Non-Veg"
+                                    ? "bg-red-50 text-red-700"
+                                    : thali.category === "Egg"
+                                    ? "bg-amber-50 text-amber-700"
+                                    : "bg-emerald-50 text-emerald-700"
+                                }`}
+                              >
+                                {thali.category}
                               </span>
+                              <h4 className="font-bold text-base text-gray-900 mt-1">{thali.name}</h4>
                             </div>
+                            <span className="text-lg font-bold text-orange-600 shrink-0">₹{thali.sellingPrice}</span>
                           </div>
 
-                          <p className="text-xs text-gray-500 leading-relaxed font-medium">
+                          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">
                             {thali.description || thali.items?.map((i) => i.name).join(", ")}
                           </p>
 
-                          {/* Live Smart Membership Match Indicator */}
-                          {studentPass ? (
-                            coversThali ? (
-                              <div className="p-2 bg-emerald-50 rounded-xl border border-emerald-200 text-[10px] text-emerald-900 font-bold flex items-center gap-1.5">
-                                <span>🟢</span>
-                                <span>{passReason || "1 Token covers this meal (₹0 Extra)"}</span>
-                              </div>
-                            ) : (
-                              <div className="p-2 bg-amber-50 rounded-xl border border-amber-200 text-[10px] text-amber-900 font-bold flex items-center gap-1.5">
-                                <span>🟠</span>
-                                <span>{passReason || `Out-of-Plan: Requires ₹${thali.sellingPrice} payment`}</span>
-                              </div>
-                            )
-                          ) : (
-                            <div className="p-2 bg-gray-50 rounded-xl border border-gray-200 text-[10px] text-gray-600 font-bold flex items-center gap-1.5">
-                              <span>💳</span>
-                              <span>
-                                {allowDirect && allowRedeem
-                                  ? "Walk-in Plate or 1 Token Pass Eligible"
-                                  : allowDirect
-                                  ? "Direct Walk-in Purchase Available"
-                                  : "Exclusive to Active Subscribers"}
-                              </span>
-                            </div>
+                          {/* Smart Membership Match Indicator */}
+                          {studentPass && (
+                            <p className={`text-xs font-medium ${coversThali ? "text-emerald-700" : "text-amber-700"}`}>
+                              {coversThali ? `✓ ${passReason || "Covered by 1 Token"}` : passReason || `Requires ₹${thali.sellingPrice}`}
+                            </p>
                           )}
                         </div>
 
                         <button
                           type="button"
                           onClick={() => handleInitiateBooking(thali)}
-                          className="w-full py-2.5 bg-gray-900 hover:bg-black text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition shadow-xs flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer"
+                          className="w-full py-2.5 bg-gray-900 hover:bg-black text-white font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 active:scale-98 cursor-pointer"
                         >
-                          <span>{coversThali ? "Redeem 1 Token (₹0)" : `Book Advance Plate (₹${thali.sellingPrice})`}</span>
+                          <span>{coversThali ? "Redeem 1 Token (₹0)" : `Book Plate (₹${thali.sellingPrice})`}</span>
                           <span>→</span>
                         </button>
                       </div>
@@ -745,45 +644,34 @@ export default function MessDetail() {
 
           </div>
 
-          {/* ═══════════════════════════════════════════════════════════ */}
           {/* ── PUBLISHED MEMBERSHIP PASSES & DINING PLANS ── */}
-          {/* ═══════════════════════════════════════════════════════════ */}
-          <div id="passes" className="p-6 sm:p-7 rounded-3xl bg-white border border-gray-200/80 shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-4">
+          <div id="passes" className="pt-4 border-t border-gray-100 space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-orange-600 bg-orange-50 px-2.5 py-1 rounded-md">
-                  Membership Passes
-                </span>
-                <h3 className="text-xl font-black text-gray-900 mt-1">
-                  Choose Your Dining Plan
+                <h3 className="text-base sm:text-lg font-bold text-gray-900">
+                  Monthly Passes
                 </h3>
                 <p className="text-xs text-gray-500">
-                  Published monthly token passes for <strong className="text-gray-800">{mess.name}</strong>.
+                  Unused tokens carry forward without expiry.
                 </p>
               </div>
 
               {studentPass && (
                 <Link
                   to={`/membership?messId=${mess._id || mess.id}`}
-                  className="text-xs font-bold text-orange-600 hover:underline flex items-center gap-1"
+                  className="text-xs font-semibold text-orange-600 hover:underline shrink-0"
                 >
-                  <span>View Pass in Student Vault 📱</span>
+                  Open Vault &rarr;
                 </Link>
               )}
             </div>
 
             {plansLoading ? (
-              <p className="text-xs text-gray-400 py-8 text-center">Loading passes...</p>
+              <p className="text-xs text-gray-400 py-6 text-center">Loading passes...</p>
             ) : messPlans.length === 0 ? (
-              <div className="text-center py-8 space-y-2">
-                <span className="text-3xl">🍲</span>
-                <p className="text-sm font-bold text-gray-700">No Membership Plans Published Yet</p>
-                <p className="text-xs text-gray-400 max-w-sm mx-auto">
-                  The owner has not published any monthly token passes yet. You can still book single-meal advance slots above!
-                </p>
-              </div>
+              <p className="text-xs text-gray-400 py-6 text-center">No monthly passes published yet.</p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
                 {messPlans.map((p) => {
                   const isCurrentActive = studentPass?.planId === p._id && studentPass?.status === "active";
                   const { basePrice, commission, totalPrice } = calculateMembershipPricing(p.price);
@@ -791,41 +679,26 @@ export default function MessDetail() {
                   return (
                     <div
                       key={p._id}
-                      className="p-5 rounded-3xl border border-gray-200 bg-gray-50/50 hover:bg-white hover:border-orange-300 hover:shadow-sm transition-all flex flex-col justify-between space-y-4"
+                      className="p-4 rounded-2xl border border-gray-200 bg-gray-50/50 hover:bg-white hover:border-orange-300 transition-all flex flex-col justify-between space-y-3"
                     >
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-start">
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-start gap-2">
                           <div>
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[10px] font-black uppercase px-2.5 py-0.5 bg-orange-100 text-orange-700 rounded-md">
-                                {p.category}
-                              </span>
-                              <span className="text-[9px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md border border-emerald-300">
-                                🛡️ Zero-Waste Token Pass
-                              </span>
-                            </div>
-                            <h4 className="font-black text-base text-gray-900 mt-1">{p.planName}</h4>
+                            <span className="text-xs font-semibold text-orange-700 capitalize">
+                              {p.category.replace("_", "-")} • {p.totalTokens} Tokens
+                            </span>
+                            <h4 className="font-bold text-base text-gray-900">{p.planName}</h4>
                           </div>
-                          <div className="text-right">
-                            <span className="text-xl font-black text-orange-600 block">₹{totalPrice}</span>
-                            <span className="text-[9px] text-gray-400 font-semibold block">₹{basePrice} mess + ₹{commission} fee (11.5%)</span>
+                          <div className="text-right shrink-0">
+                            <span className="text-lg font-bold text-orange-600 block">₹{totalPrice}</span>
+                            <span className="text-[11px] text-gray-500 block">₹{basePrice} + ₹{commission} fee</span>
                           </div>
                         </div>
 
-                        <p className="text-xs font-bold text-gray-800 leading-relaxed">
-                          Never waste money on missed days: tokens never expire!!
-                        </p>
-
-                        <div className="flex flex-wrap gap-2 text-[10px] font-extrabold pt-1">
-                          <span className="px-2 py-0.5 bg-white border border-gray-200 rounded-md text-gray-700">
-                            {p.frequency}
-                          </span>
-                          <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-md">
-                            {p.totalTokens} Tokens
-                          </span>
-                          <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
-                            ₹{Math.ceil(totalPrice / p.totalTokens)} / meal
-                          </span>
+                        <div className="flex items-center gap-3 text-xs text-gray-600">
+                          <span>{p.frequency}</span>
+                          <span>•</span>
+                          <span className="font-medium text-emerald-700">₹{Math.ceil(totalPrice / p.totalTokens)} / meal</span>
                         </div>
                       </div>
 
@@ -833,13 +706,13 @@ export default function MessDetail() {
                         type="button"
                         onClick={() => handleSubscribePlan(p)}
                         disabled={submittingPayment || isCurrentActive}
-                        className={`w-full py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer ${
+                        className={`w-full py-2.5 rounded-xl font-semibold text-xs transition cursor-pointer ${
                           isCurrentActive
                             ? "bg-emerald-100 text-emerald-800 cursor-default"
-                            : "bg-orange-600 hover:bg-orange-700 text-white active:scale-95"
+                            : "bg-orange-600 hover:bg-orange-700 text-white active:scale-98"
                         }`}
                       >
-                        {isCurrentActive ? "Active Plan Enrolled ✓" : "Purchase Pass & Join"}
+                        {isCurrentActive ? "Active Plan Enrolled ✓" : `Get Pass (₹${totalPrice})`}
                       </button>
                     </div>
                   );

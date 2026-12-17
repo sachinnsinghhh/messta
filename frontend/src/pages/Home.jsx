@@ -1,7 +1,6 @@
 import { API_BASE_URL } from "../config/api";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { usePwa } from "../context/PwaContext";
 import MessCard from "../components/MessCard";
 import messtaLogo from "../assets/messta-logo.png";
 
@@ -75,7 +74,6 @@ const STUDENT_PUNCHLINES = [
 ];
 
 export default function Home() {
-  const { isInstalled, installApp } = usePwa();
   const [allMesses, setAllMesses] = useState([]);
   const [searchArea, setSearchArea] = useState("");
   const [loading, setLoading] = useState(true);
@@ -331,52 +329,35 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-white pb-8 md:pb-24 space-y-6 sm:space-y-12">
       
-      {/* ── HUMANIZED CLEAN FOOD HERO SECTION (MOBILE-FIRST ZOMATO STYLE) ── */}
-      <section className="bg-gradient-to-b from-orange-50/70 via-orange-50/30 to-white text-gray-900 py-5 sm:py-14 px-3 sm:px-6 lg:px-8 border-b border-gray-100">
-        <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6">
+      {/* ── CLEAN MOBILE-FIRST DISCOVERY HEADER ── */}
+      <section className="bg-gradient-to-b from-orange-50/70 via-orange-50/20 to-white text-gray-900 py-4 sm:py-12 px-3 sm:px-6 lg:px-8 border-b border-gray-100">
+        <div className="max-w-4xl mx-auto text-center space-y-3 sm:space-y-5">
 
-          {/* Logo Showcase */}
-          <div className="flex justify-center items-center">
+          {/* Logo Showcase (Desktop/Tablet) */}
+          <div className="hidden sm:flex justify-center items-center">
             <img
               src={messtaLogo}
               alt="Messta Logo"
-              className="h-14 sm:h-24 object-contain"
+              className="h-20 object-contain"
             />
           </div>
 
-          {/* Natural, Grounded Headline */}
-          <div className="space-y-1.5 sm:space-y-2 max-w-2xl mx-auto">
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-gray-900 tracking-tight leading-tight">
+          {/* Grounded Headline */}
+          <div className="space-y-1 max-w-2xl mx-auto">
+            <h1 className="text-xl sm:text-3xl font-bold text-gray-900 tracking-tight leading-snug">
               {STUDENT_PUNCHLINES[punchlineIndex].title}
             </h1>
-            <p className="text-xs sm:text-base text-gray-600 leading-relaxed font-normal px-1">
+            <p className="hidden sm:block text-sm text-gray-600 leading-relaxed font-normal">
               {STUDENT_PUNCHLINES[punchlineIndex].sub}
             </p>
-
-            {/* Subtle truth switcher dots */}
-            <div className="pt-2 flex justify-center items-center gap-1.5">
-              {STUDENT_PUNCHLINES.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setPunchlineIndex(idx)}
-                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                    punchlineIndex === idx
-                      ? "w-6 bg-orange-600"
-                      : "w-2 bg-gray-300 hover:bg-gray-400"
-                  }`}
-                  aria-label={`Student truth ${idx + 1}`}
-                />
-              ))}
-            </div>
           </div>
 
-          {/* Real Zomato-style Search Bar */}
+          {/* Clean Zomato-style Search Bar */}
           <form
             onSubmit={handleSearchSubmit}
-            className="mt-6 max-w-2xl mx-auto flex flex-col sm:flex-row items-center bg-white rounded-2xl p-2 shadow-lg shadow-gray-200/50 border border-gray-200 gap-2"
+            className="max-w-2xl mx-auto flex flex-col sm:flex-row items-center bg-white rounded-2xl p-1.5 sm:p-2 shadow-sm border border-gray-200 gap-1.5 sm:gap-2"
           >
-            <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-700 border-b sm:border-b-0 sm:border-r border-gray-200 w-full sm:w-auto shrink-0">
+            <div className="hidden sm:flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-700 border-r border-gray-200 shrink-0">
               <svg className="w-4 h-4 text-orange-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -384,16 +365,16 @@ export default function Home() {
               <span>Pune, MH</span>
             </div>
 
-            <div className="flex items-center flex-1 w-full px-2">
+            <div className="flex items-center flex-1 w-full px-2.5 sm:px-2">
               <svg className="w-4 h-4 text-gray-400 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
                 type="text"
-                placeholder="Search by area (Kothrud, FC Road, Hinjewadi) or mess name..."
+                placeholder="Search area (Kothrud, FC Road) or mess..."
                 value={searchArea}
                 onChange={(e) => setSearchArea(e.target.value)}
-                className="w-full py-2 text-xs sm:text-sm text-gray-900 focus:outline-none placeholder:text-gray-400"
+                className="w-full py-2 text-sm text-gray-900 focus:outline-none placeholder:text-gray-400"
               />
               {searchArea && (
                 <button
@@ -408,16 +389,15 @@ export default function Home() {
 
             <button
               type="submit"
-              className="w-full sm:w-auto bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold px-6 py-3 rounded-xl transition shadow-sm whitespace-nowrap cursor-pointer"
+              className="w-full sm:w-auto bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold px-5 py-2.5 sm:py-3 rounded-xl transition shadow-2xs whitespace-nowrap cursor-pointer"
             >
               Search
             </button>
           </form>
 
           {/* Campus Hub Links (Horizontal scroll strip on mobile) */}
-          <div className="pt-1 flex items-center sm:justify-center gap-2 text-xs overflow-x-auto no-scrollbar pb-1 px-1">
-            <span className="text-gray-500 font-medium text-xs shrink-0">Popular:</span>
-            {["FC Road", "Kothrud (MIT)", "Karve Nagar", "Viman Nagar", "Hinjewadi", "Katraj"].map((area) => (
+          <div className="flex items-center sm:justify-center gap-2 text-xs overflow-x-auto no-scrollbar pb-0.5 px-1">
+            {["FC Road", "Kothrud", "Karve Nagar", "Viman Nagar", "Hinjewadi", "Katraj"].map((area) => (
               <button
                 key={area}
                 type="button"
@@ -425,94 +405,37 @@ export default function Home() {
                   const clean = area.split(" ")[0];
                   navigate(`/mess?search=${encodeURIComponent(clean)}`);
                 }}
-                className="bg-white hover:bg-orange-50 hover:text-orange-600 text-gray-600 text-xs font-medium px-3 py-1.5 rounded-full transition border border-gray-200 cursor-pointer shrink-0 whitespace-nowrap"
+                className="bg-white hover:bg-orange-50 hover:text-orange-600 text-gray-700 text-xs font-medium px-3 py-1.5 rounded-full transition border border-gray-200 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 {area}
               </button>
             ))}
           </div>
 
-          {/* Quick Install Banner for Students on Home Screen */}
-          <div className="pt-3 max-w-lg mx-auto">
-            <div className={`rounded-2xl p-3 sm:p-3.5 shadow-2xs flex items-center justify-between gap-3 text-left border transition ${
-              isInstalled
-                ? "bg-gray-50/90 border-gray-200"
-                : "bg-white/95 hover:bg-white border-orange-200/90 shadow-sm"
-            }`}>
-              <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  isInstalled
-                    ? "bg-green-50 border border-green-200 text-green-600"
-                    : "bg-orange-50 border border-orange-100 text-orange-600"
-                }`}>
-                  {isInstalled ? (
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                    </svg>
-                  ) : (
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                    </svg>
-                  )}
-                </div>
-                <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-gray-900 leading-tight">
-                    {isInstalled ? "Messta App Installed" : "Install Messta App"}
-                  </h4>
-                  <p className="text-[11px] text-gray-500 leading-tight">
-                    {isInstalled ? "Ready to launch from your device screen" : "Fast 1-tap counter passes & offline meal tickets"}
-                  </p>
-                </div>
-              </div>
-              {isInstalled ? (
-                <button
-                  type="button"
-                  disabled
-                  className="px-4 py-2 bg-gray-100 text-gray-500 font-semibold text-xs rounded-xl border border-gray-200 cursor-default whitespace-nowrap shrink-0 opacity-85 flex items-center gap-1"
-                >
-                  <span>Installed ✓</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={installApp}
-                  className="px-4 py-2 bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  Install App
-                </button>
-              )}
-            </div>
-          </div>
-
         </div>
       </section>
 
-      {/* ── CLEAN PROXIMITY SECTION ── */}
+      {/* ── CLEAN PROXIMITY BAR ── */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {!userLocation ? (
-          <div className="bg-orange-50/60 rounded-2xl p-4 sm:p-6 border border-orange-200 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
-            <div className="space-y-1">
-              <span className="text-[11px] font-bold text-orange-700 bg-orange-100 px-2 py-0.5 rounded">
-                Nearby Canteens
-              </span>
-              <h3 className="text-sm sm:text-lg font-bold text-gray-900">
-                Find messes within walking distance of your hostel
+          <div className="bg-orange-50/60 rounded-2xl p-3.5 sm:p-5 border border-orange-200/80 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-bold text-gray-900 leading-snug">
+                Find messes near your hostel
               </h3>
-              <p className="text-xs text-gray-600">
-                Share your location to see Pune student messes sorted by distance from you.
+              <p className="text-xs text-gray-600 truncate sm:whitespace-normal">
+                Sort Pune messes by walking distance.
               </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={handleRequestLocation}
-                disabled={locationStatus === "requesting"}
-                className="w-full sm:w-auto px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {locationStatus === "requesting" ? "Detecting location..." : "Use current location"}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleRequestLocation}
+              disabled={locationStatus === "requesting"}
+              className="px-3.5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs rounded-xl shadow-2xs transition shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {locationStatus === "requesting" ? "Locating..." : "Use GPS"}
+            </button>
           </div>
         ) : (
           // ACTIVE STATE: GPS Granted & Interactive Radius Bar
@@ -636,31 +559,20 @@ export default function Home() {
 
       {/* ── MESSES GRID DISPLAY ── */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <span className="text-[11px] font-bold text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-md">
-              {userLocation ? "Proximity Results" : "Verified Listings"}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-stone-900 mt-1 tracking-tight">
-              {userLocation
-                ? radiusKm <= 10
-                  ? `Messes Within ${radiusKm} km of ${userLocation.label || "You"}`
-                  : `All Messes around ${userLocation.label || "You"}`
-                : "Top Student Messes in Pune"}
-            </h2>
-            <p className="text-xs text-stone-500 mt-0.5">
-              {userLocation
-                ? "Sorted by nearest walking and commute distance from your location."
-                : "Verified kitchens offering wholesome daily thalis and guaranteed meal slots."}
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg sm:text-2xl font-bold text-stone-900 tracking-tight">
+            {userLocation
+              ? radiusKm <= 10
+                ? `Within ${radiusKm} km of ${userLocation.label || "You"}`
+                : `Near ${userLocation.label || "You"}`
+              : "Messes in Pune"}
+          </h2>
 
           <Link
             to="/mess"
-            className="text-xs font-bold text-orange-600 hover:text-orange-700 flex items-center gap-1 group self-start sm:self-auto"
+            className="text-xs sm:text-sm font-semibold text-orange-600 hover:text-orange-700 shrink-0"
           >
-            <span>Explore Complete Directory</span>
-            <span className="group-hover:translate-x-1 transition-transform">&rarr;</span>
+            See all &rarr;
           </Link>
         </div>
 
@@ -714,51 +626,12 @@ export default function Home() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {displayedMesses.map((m) => (
               <MessCard key={m._id || m.id} mess={m} />
             ))}
           </div>
         )}
-        {/* PWA App Download Banner at Bottom of Home (Always visible: active or installed state) */}
-        <div className={`mt-14 rounded-3xl p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl ${
-          isInstalled
-            ? "bg-gradient-to-r from-stone-800 to-stone-900 shadow-stone-900/10"
-            : "bg-gradient-to-r from-orange-600 to-amber-600 shadow-orange-600/15"
-        }`}>
-          <div className="space-y-2 text-center sm:text-left">
-            <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full inline-flex items-center gap-1 ${
-              isInstalled ? "bg-white/20 text-green-300" : "bg-white/20 text-orange-100"
-            }`}>
-              {isInstalled ? "✓ Installed on Device" : "Install on Phone"}
-            </span>
-            <h3 className="text-xl sm:text-2xl font-black tracking-tight">
-              {isInstalled ? "Messta is on your Home Screen" : "Get Messta on your Home Screen"}
-            </h3>
-            <p className="text-xs sm:text-sm text-orange-100 max-w-md">
-              {isInstalled
-                ? "Open directly from your device screen for instant counter passes and offline meal tickets."
-                : "Fast 1-tap counter passes, daily menu updates, and offline meal tokens with zero App Store download needed."}
-            </p>
-          </div>
-          {isInstalled ? (
-            <button
-              type="button"
-              disabled
-              className="px-6 py-3.5 bg-white/20 text-white font-bold text-xs uppercase tracking-wider rounded-2xl cursor-default whitespace-nowrap opacity-90"
-            >
-              Installed ✓
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={installApp}
-              className="px-6 py-3.5 bg-white hover:bg-orange-50 text-orange-600 font-bold text-xs uppercase tracking-wider rounded-2xl shadow-md transition cursor-pointer whitespace-nowrap active:scale-95"
-            >
-              Install App Now
-            </button>
-          )}
-        </div>
       </section>
 
     </div>

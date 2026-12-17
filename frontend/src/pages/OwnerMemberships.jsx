@@ -9,7 +9,6 @@ export default function OwnerMemberships() {
   const {
     allMesses,
     activeMessId,
-    activeMess,
     loadingMesses,
     switchMess,
   } = useActiveMess(currentUser);
@@ -220,69 +219,60 @@ export default function OwnerMemberships() {
     <div className="min-h-screen bg-gray-50/70 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-5 sm:space-y-8">
       
       {/* ── TOP OUTLET SELECTION HEADER ── */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-gray-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse"></span>
-            <span className="text-[11px] font-black uppercase tracking-wider text-orange-600">
-              Community CRM & Plans • {activeMess?.name || "Active Mess"}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
-            Membership Plan Creator & Student CRM
+          <h1 className="text-lg sm:text-2xl font-bold text-gray-900 tracking-tight">
+            Membership Plans & CRM
           </h1>
-          <p className="text-xs text-gray-500">
-            Build fine-grained token packages (1-8 meals/day), track subscribers, and broadcast live menu notes.
+          <p className="hidden sm:block text-xs text-gray-500 mt-0.5">
+            Create token packages, manage subscribers, and send menu notes.
           </p>
         </div>
 
         {/* Outlet Selector Dropdown */}
-        <div className="flex items-center gap-3">
-          <label className="text-xs font-bold text-gray-600">Active Outlet:</label>
-          <select
-            value={activeMessId}
-            onChange={(e) => switchMess(e.target.value)}
-            disabled={loadingMesses || allMesses.length === 0}
-            aria-label="Active Outlet Branch"
-            className="bg-gray-50 border border-gray-300 text-gray-900 text-xs font-bold py-2.5 px-4 rounded-xl focus:ring-2 focus:ring-orange-500 transition-all cursor-pointer shadow-2xs"
-          >
-            {allMesses.map((m) => (
-              <option key={m._id || m.id} value={m._id || m.id}>
-                📍 {m.name} ({m.locality})
-              </option>
-            ))}
-          </select>
-        </div>
+        <select
+          value={activeMessId}
+          onChange={(e) => switchMess(e.target.value)}
+          disabled={loadingMesses || allMesses.length === 0}
+          aria-label="Active Outlet Branch"
+          className="w-full sm:w-auto bg-gray-50 border border-gray-300 text-gray-900 text-xs sm:text-sm font-medium py-2 px-3 rounded-xl focus:ring-2 focus:ring-orange-500 transition-all cursor-pointer"
+        >
+          {allMesses.map((m) => (
+            <option key={m._id || m.id} value={m._id || m.id}>
+              {m.name} ({m.locality})
+            </option>
+          ))}
+        </select>
       </div>
 
-      {/* Metric Quick Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-xs flex items-center justify-between">
+      {/* Compact 3-Column Metric Bar */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="bg-white rounded-2xl p-3 sm:p-4 border border-gray-200 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[10px] text-gray-500 uppercase font-black tracking-wider block">Active Students</span>
-            <span className="text-2xl font-black text-gray-900">{activeMembersCount}</span>
+            <span className="text-[11px] sm:text-xs text-gray-500 font-medium block">Students</span>
+            <span className="text-lg sm:text-2xl font-bold text-gray-900">{activeMembersCount}</span>
           </div>
-          <span className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-xl">
+          <span className="hidden sm:flex w-10 h-10 rounded-xl bg-orange-50 text-orange-600 items-center justify-center text-lg">
             🎓
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-xs flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-3 sm:p-4 border border-gray-200 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[10px] text-gray-500 uppercase font-black tracking-wider block">Tokens in Pool</span>
-            <span className="text-2xl font-black text-orange-600">{totalTokensInCirculation}</span>
+            <span className="text-[11px] sm:text-xs text-gray-500 font-medium block">Tokens</span>
+            <span className="text-lg sm:text-2xl font-bold text-orange-600">{totalTokensInCirculation}</span>
           </div>
-          <span className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+          <span className="hidden sm:flex w-10 h-10 rounded-xl bg-amber-50 text-amber-600 items-center justify-center text-lg">
             🎟️
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-xs flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-3 sm:p-4 border border-gray-200 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[10px] text-gray-500 uppercase font-black tracking-wider block">Published Plans</span>
-            <span className="text-2xl font-black text-gray-900">{plans.length}</span>
+            <span className="text-[11px] sm:text-xs text-gray-500 font-medium block">Plans</span>
+            <span className="text-lg sm:text-2xl font-bold text-gray-900">{plans.length}</span>
           </div>
-          <span className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+          <span className="hidden sm:flex w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 items-center justify-center text-lg">
             📑
           </span>
         </div>
@@ -315,16 +305,13 @@ export default function OwnerMemberships() {
         <div className="lg:col-span-5 space-y-6">
           
           {/* 1. FLEXIBLE MEMBERSHIP PLAN CREATOR */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-gray-200/80 shadow-xs space-y-5">
+          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-gray-200/80 shadow-xs space-y-4">
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md">
-                Plan Engine
-              </span>
-              <h2 className="text-lg font-black text-gray-900 mt-1">
-                Flexible Plan Creator
+              <h2 className="text-base sm:text-lg font-bold text-gray-900">
+                Create Membership Plan
               </h2>
               <p className="text-xs text-gray-500">
-                Design custom token plans with fine-grained pricing and 1 to 8 meals/day frequencies.
+                Set your plan cost and token count.
               </p>
             </div>
 
@@ -456,16 +443,13 @@ export default function OwnerMemberships() {
           </div>
 
           {/* 2. DAILY COMMUNITY BROADCAST */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-gray-200/80 shadow-xs space-y-4">
+          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-gray-200/80 shadow-xs space-y-4">
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md">
-                Live Broadcast
-              </span>
-              <h2 className="text-lg font-black text-gray-900 mt-1">
-                Community Announcements
+              <h2 className="text-base sm:text-lg font-bold text-gray-900">
+                Announcements
               </h2>
               <p className="text-xs text-gray-500">
-                Broadcast daily menu specials directly to your active student pass holders.
+                Send updates to active pass holders.
               </p>
             </div>
 

@@ -786,37 +786,31 @@ export default function OwnerDashboard() {
     <div className="min-h-screen bg-gray-50/70 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-5 sm:space-y-8">
       
       {/* ── TOP OUTLET HEADER ── */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span className="text-xs font-medium text-stone-500">
-              Active Branch &bull; <strong className="text-stone-900 font-semibold">{activeMess?.name || "Active Mess"}</strong>
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
-            Live Counter & Operations
+      <div className="bg-white rounded-2xl p-3.5 sm:p-5 border border-stone-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+        <div className="space-y-0.5">
+          <h1 className="text-lg sm:text-2xl font-bold text-stone-900 tracking-tight">
+            Live Counter
           </h1>
-          <p className="text-xs text-stone-500">
-            Verify student meal QR tokens, manage daily bookings, and update outlet profile.
+          <p className="hidden sm:block text-xs text-stone-500">
+            Scan meal QR tokens, check today&apos;s bookings, and manage your branch.
           </p>
         </div>
 
         {/* Outlet Switcher & Actions */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {isSuperAdmin && (
             <span className="text-xs font-medium text-purple-800 bg-purple-50 border border-purple-200 px-2.5 py-1.5 rounded-lg">
-              All Outlets ({allMesses.length})
+              {allMesses.length} Outlets
             </span>
           )}
 
-          <div className="relative w-full sm:w-auto">
+          <div className="relative flex-1 sm:flex-none">
             <select
               value={activeMessId}
               onChange={(e) => switchMess(e.target.value)}
               disabled={loadingMesses || allMesses.length === 0}
               aria-label="Active Mess Outlet"
-              className="w-full sm:w-auto appearance-none bg-stone-50 border border-stone-300 hover:border-stone-400 text-stone-900 text-xs font-medium py-2.5 sm:py-2 pl-3.5 pr-8 rounded-xl sm:rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
+              className="w-full sm:w-auto appearance-none bg-stone-50 border border-stone-300 hover:border-stone-400 text-stone-900 text-xs sm:text-sm font-medium py-2 pl-3 pr-8 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
             >
               {allMesses.length === 0 ? (
                 <option value="">No Outlets Found</option>
@@ -931,18 +925,6 @@ export default function OwnerDashboard() {
                 >
                   View Credentials
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(true)}
-                  disabled={deletingMess}
-                  className="px-3 py-1.5 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 rounded-lg font-medium text-xs transition flex items-center gap-1"
-                  title={`Delete outlet ${activeMess.name}`}
-                >
-                  <svg className="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  <span>Delete Outlet</span>
-                </button>
               </div>
             </div>
           ) : activeMess.verificationStatus === "pending_review" ? (
@@ -975,18 +957,6 @@ export default function OwnerDashboard() {
                 >
                   Review Submission
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(true)}
-                  disabled={deletingMess}
-                  className="px-3 py-1.5 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 rounded-lg font-medium text-xs transition flex items-center gap-1"
-                  title={`Delete outlet ${activeMess.name}`}
-                >
-                  <svg className="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  <span>Delete Outlet</span>
-                </button>
               </div>
             </div>
           ) : activeMess.verificationStatus === "rejected" ? (
@@ -1018,18 +988,6 @@ export default function OwnerDashboard() {
                   className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-medium text-xs transition"
                 >
                   Fix & Resubmit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(true)}
-                  disabled={deletingMess}
-                  className="px-3 py-1.5 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 rounded-lg font-medium text-xs transition flex items-center gap-1"
-                  title={`Delete outlet ${activeMess.name}`}
-                >
-                  <svg className="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  <span>Delete Outlet</span>
                 </button>
               </div>
             </div>

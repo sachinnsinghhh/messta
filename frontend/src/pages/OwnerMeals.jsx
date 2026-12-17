@@ -661,51 +661,35 @@ export default function OwnerMeals() {
   return (
     <div className="min-h-screen bg-stone-50/60 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-4 sm:space-y-6">
       
-      {/* ── TOP OUTLET HEADER ── */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span className="text-[11px] font-medium text-stone-500 uppercase tracking-wide">
-              {activeMess?.name || "Active Mess"} • Kitchen Operations
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">
-            Daily Menu & Meal Slots
+      {/* ── CLEAN TOP OUTLET BAR ── */}
+      <div className="bg-white rounded-2xl p-3.5 sm:p-5 border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-lg sm:text-xl font-bold text-stone-900 tracking-tight">
+            Daily Menu
           </h1>
+          <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+            {activePublishedMeals.length} live
+          </span>
         </div>
 
-        {/* Outlet Switcher & Branch Management */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={activeMessId}
-            onChange={(e) => switchMess(e.target.value)}
-            disabled={loadingMesses || allMesses.length === 0}
-            aria-label="Active Outlet Branch"
-            className="flex-1 sm:flex-none min-w-0 bg-stone-50 border border-stone-300 text-stone-900 text-xs font-medium py-2.5 sm:py-2 px-3 rounded-xl sm:rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
-          >
-            {allMesses.length === 0 ? (
-              <option value="">No Outlets Registered</option>
-            ) : (
-              allMesses.map((m) => (
-                <option key={m._id || m.id} value={m._id || m.id}>
-                  {m.name} ({m.locality})
-                </option>
-              ))
-            )}
-          </select>
-
-          <Link
-            to="/owner"
-            className="px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-medium rounded-lg transition flex items-center gap-1.5 border border-stone-300 shadow-2xs"
-            title="Go to Live Counter, QR Scanner & Outlet Profile"
-          >
-            <svg className="w-3.5 h-3.5 text-stone-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-            <span>Manage Outlets</span>
-          </Link>
-        </div>
+        {/* Outlet Switcher */}
+        <select
+          value={activeMessId}
+          onChange={(e) => switchMess(e.target.value)}
+          disabled={loadingMesses || allMesses.length === 0}
+          aria-label="Active Outlet Branch"
+          className="w-full sm:w-auto bg-stone-50 border border-stone-300 text-stone-900 text-xs sm:text-sm font-medium py-2 px-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
+        >
+          {allMesses.length === 0 ? (
+            <option value="">No Outlets Registered</option>
+          ) : (
+            allMesses.map((m) => (
+              <option key={m._id || m.id} value={m._id || m.id}>
+                {m.name} ({m.locality})
+              </option>
+            ))
+          )}
+        </select>
       </div>
 
       {/* ── FIRST-TIME ONBOARDING NOTICE (If owner has not added any mess yet) ── */}
@@ -728,45 +712,30 @@ export default function OwnerMeals() {
         </div>
       )}
 
-      {/* Navigation Tabs Bar */}
-      <div className="flex flex-wrap gap-2 border-b border-stone-200 pb-2">
+      {/* Clean Segmented Tabs Bar */}
+      <div className="grid grid-cols-2 sm:inline-flex p-1 bg-stone-200/70 rounded-xl gap-1">
         <button
           type="button"
           onClick={() => setActiveTab("thalis")}
-          className={`px-4 py-2 rounded-lg font-medium text-xs transition flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition cursor-pointer ${
             activeTab === "thalis"
-              ? "bg-stone-900 text-white shadow-xs"
-              : "bg-white text-stone-600 hover:bg-stone-100 border border-stone-200"
+              ? "bg-white text-stone-900 shadow-xs"
+              : "text-stone-600 hover:text-stone-900"
           }`}
         >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-          </svg>
-          <span>Daily Menu & Pricing</span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono">
-            {activePublishedMeals.length} live
-          </span>
+          Publish Menu
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("schedule")}
-          className={`px-4 py-2 rounded-lg font-medium text-xs transition flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition cursor-pointer ${
             activeTab === "schedule" || activeTab === "slots" || activeTab === "headcount"
-              ? "bg-stone-900 text-white shadow-xs"
-              : "bg-white text-stone-600 hover:bg-stone-100 border border-stone-200"
+              ? "bg-white text-stone-900 shadow-xs"
+              : "text-stone-600 hover:text-stone-900"
           }`}
         >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>Meal Timings & Bookings</span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 font-mono">
-            {mealSpreads.length} windows
-          </span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">
-            {headcountData?.headcount?.total ?? 0} booked
-          </span>
+          Timings & Headcount ({headcountData?.headcount?.total ?? 0})
         </button>
       </div>
 
@@ -1234,112 +1203,87 @@ export default function OwnerMeals() {
       {activeTab === "thalis" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 animate-in fade-in duration-200">
           
-          {/* LEFT COLUMN: 3-STEP INSTANT THALI PUBLISHER */}
-          <div className="lg:col-span-7 bg-white p-4 sm:p-8 rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs space-y-5 sm:space-y-6">
+          {/* LEFT COLUMN: MINIMALIST THALI PUBLISHER */}
+          <div className="lg:col-span-7 bg-white p-4 sm:p-6 rounded-2xl border border-stone-200/90 shadow-xs space-y-4 sm:space-y-5">
             
-            {/* Header */}
-            <div className="border-b border-stone-100 pb-4">
-              <span className="text-[11px] font-bold text-orange-600 uppercase tracking-wider bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200 inline-block">
-                Instant 5-Second Publisher
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight mt-1.5">
-                Publish Today&apos;s Thali
-              </h2>
-              <p className="text-xs text-stone-500 mt-0.5">
-                Pick category, name your thali, set the price, and publish. No descriptions or setups needed.
-              </p>
-            </div>
+            <h2 className="text-base sm:text-lg font-bold text-stone-900">
+              Publish Today&apos;s Thali
+            </h2>
 
-            {/* STEP 1: CHOOSE DIETARY TYPE (Just Veg, Non-Veg, Egg) */}
-            <div className="space-y-2">
-              <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
-                1. Select Thali Category
-              </label>
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                {[
-                  { id: "Veg", label: "Pure Veg", emoji: "🟢", desc: "Dal, Sabzi, Roti, Rice", bg: "hover:bg-emerald-50", active: "bg-emerald-50 border-emerald-600 text-emerald-950 ring-2 ring-emerald-500/20" },
-                  { id: "Non-Veg", label: "Non-Veg", emoji: "🔴", desc: "Chicken / Mutton / Sukka", bg: "hover:bg-rose-50", active: "bg-rose-50 border-rose-600 text-rose-950 ring-2 ring-rose-500/20" },
-                  { id: "Egg", label: "Egg Thali", emoji: "🥚", desc: "Egg Curry & Roti/Rice", bg: "hover:bg-amber-50", active: "bg-amber-50 border-amber-600 text-amber-950 ring-2 ring-amber-500/20" },
-                ].map((item) => {
-                  const isSelected = mealCategory === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleCategorySelect(item.id)}
-                      className={`p-3 sm:p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between space-y-1.5 ${
-                        isSelected
-                          ? item.active + " shadow-xs scale-[1.01]"
-                          : "bg-stone-50/70 border-stone-200 text-stone-700 " + item.bg
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-base sm:text-lg">{item.emoji}</span>
-                        <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ${
-                          isSelected ? "bg-stone-900 text-white border-stone-900" : "border-stone-300 text-transparent"
-                        }`}>
-                          ✓
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-xs sm:text-sm font-black block leading-tight">{item.label}</span>
-                        <span className="text-[10px] sm:text-[11px] text-stone-400 block leading-tight mt-0.5 truncate">{item.desc}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+            {/* STEP 1: CHOOSE DIETARY TYPE (Veg, Non-Veg, Egg) */}
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: "Veg", label: "Pure Veg", emoji: "🟢", active: "bg-emerald-50 border-emerald-600 text-emerald-950" },
+                { id: "Non-Veg", label: "Non-Veg", emoji: "🔴", active: "bg-rose-50 border-rose-600 text-rose-950" },
+                { id: "Egg", label: "Egg", emoji: "🥚", active: "bg-amber-50 border-amber-600 text-amber-950" },
+              ].map((item) => {
+                const isSelected = mealCategory === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleCategorySelect(item.id)}
+                    className={`py-2.5 px-2 rounded-xl border-2 text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      isSelected
+                        ? item.active + " font-bold"
+                        : "bg-stone-50 border-stone-200 text-stone-700 font-semibold hover:bg-stone-100"
+                    }`}
+                  >
+                    <span className="text-sm">{item.emoji}</span>
+                    <span className="text-xs sm:text-sm">{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* STEP 2: THALI NAME */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-black uppercase text-stone-700 tracking-wider">
-                2. Thali Name
+              <label className="block text-xs font-semibold text-stone-700">
+                Thali Name
               </label>
               <input
                 type="text"
                 required
                 value={thaliName}
                 onChange={(e) => setThaliName(e.target.value)}
-                placeholder="e.g. Daily Veg Thali, Kolhapuri Chicken, Special Paneer"
-                className="w-full p-3.5 text-sm font-bold bg-stone-50 border border-stone-300 rounded-2xl text-stone-900 focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none transition"
+                placeholder="e.g. Daily Veg Thali, Kolhapuri Chicken"
+                className="w-full p-3 text-sm font-semibold bg-stone-50 border border-stone-300 rounded-xl text-stone-900 focus:bg-white focus:ring-2 focus:ring-orange-500 focus:outline-none transition"
               />
             </div>
 
-            {/* STEP 3: MEMBERSHIP PLANS & FORMULA PRICING */}
-            <div className="space-y-3 p-4 bg-orange-50/50 rounded-2xl border border-orange-200/80">
-              <div className="flex items-center justify-between gap-1">
-                <label className="block text-xs font-black uppercase text-stone-900 tracking-wider">
-                  3. Valid for Membership Plans
+            {/* STEP 3: MEMBERSHIP PLANS & FORMULA PRICING (FLAT CLEAN LAYOUT) */}
+            <div className="space-y-2.5 pt-2 border-t border-stone-100">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-stone-700">
+                  Valid for Membership Plans
                 </label>
                 {publishedPlans.length > 0 && (
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                  <div className="flex items-center gap-2 text-xs font-medium">
                     <button
                       type="button"
                       onClick={handleSelectAllPlans}
-                      className="text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
+                      className="text-orange-600 hover:underline cursor-pointer"
                     >
-                      Select All
+                      All
                     </button>
-                    <span className="text-stone-300">|</span>
+                    <span className="text-stone-300">/</span>
                     <button
                       type="button"
                       onClick={handleClearAllPlans}
-                      className="text-stone-500 hover:text-stone-700 hover:underline cursor-pointer"
+                      className="text-stone-500 hover:underline cursor-pointer"
                     >
-                      Clear
+                      None
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Plans List */}
               {loadingPlans ? (
-                <div className="p-3 text-xs text-stone-400 font-medium">Loading membership plans...</div>
+                <p className="text-xs text-stone-400 py-2">Loading plans...</p>
               ) : publishedPlans.length === 0 ? (
-                <div className="p-3 bg-white rounded-xl border border-dashed border-stone-200 text-center text-xs text-stone-500">
-                  No published membership plans found for this mess branch. Defaulting to standard standalone rate.
-                </div>
+                <p className="text-xs text-stone-500 bg-stone-50 p-3 rounded-xl">
+                  No membership plans yet — using standalone rate (₹{benchmarkDetails.formulaSellingPrice}).
+                </p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {publishedPlans.map((plan) => {
@@ -1352,18 +1296,18 @@ export default function OwnerMeals() {
                         onClick={() => togglePlanEligibility(plan)}
                         className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           isSelected
-                            ? "bg-white border-orange-500 text-stone-900 shadow-2xs ring-1 ring-orange-500/20"
-                            : "bg-white/60 border-stone-200 text-stone-500 hover:border-stone-300 hover:bg-white"
+                            ? "bg-orange-50/70 border-orange-500 text-stone-900"
+                            : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-white"
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <span className="text-xs font-bold block truncate">{plan.planName}</span>
-                          <span className="text-[10px] text-stone-400 block">
-                            ₹{plan.price} • {plan.totalTokens} tokens (₹{perToken}/token)
+                          <span className="text-xs text-stone-500 block">
+                            ₹{plan.price} • ₹{perToken}/token
                           </span>
                         </div>
-                        <span className={`w-5 h-5 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-                          isSelected ? "bg-orange-600 text-white" : "bg-stone-100 text-stone-400"
+                        <span className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
+                          isSelected ? "bg-orange-600 text-white" : "bg-stone-200 text-stone-500"
                         }`}>
                           {isSelected ? "✓" : "+"}
                         </span>
@@ -1373,23 +1317,15 @@ export default function OwnerMeals() {
                 </div>
               )}
 
-              {/* Dynamic Formula Price Status (Locked & Generated from Formula) */}
-              <div className="p-3 bg-white rounded-xl border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 shadow-2xs">
-                <div className="text-stone-700">
-                  <span className="font-bold text-stone-900">Generated Plate Price: </span>
-                  {benchmarkDetails.includedPlansCount > 0 ? (
-                    <span>
-                      Lowest base ₹{benchmarkDetails.baseCostPerToken} × 1.30 = <strong className="text-orange-600 font-mono text-base font-black">₹{benchmarkDetails.formulaSellingPrice}</strong>
-                    </span>
-                  ) : (
-                    <span>
-                      Standalone standard rate = <strong className="text-orange-600 font-mono text-base font-black">₹{benchmarkDetails.formulaSellingPrice}</strong>
-                    </span>
-                  )}
-                </div>
-                <span className="text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200 font-bold px-2.5 py-1 rounded-md self-start sm:self-auto flex items-center gap-1">
-                  <span>🔒</span>
-                  <span>{benchmarkDetails.includedPlansCount > 0 ? `Auto-calculated (${benchmarkDetails.planTitle})` : "Standalone"}</span>
+              <div className="flex items-center justify-between text-xs pt-1 text-stone-600">
+                <span>
+                  Plate Price:{" "}
+                  <strong className="text-orange-600 text-sm font-bold">
+                    ₹{benchmarkDetails.formulaSellingPrice}
+                  </strong>
+                </span>
+                <span className="text-emerald-700 font-medium">
+                  🔒 {benchmarkDetails.includedPlansCount > 0 ? `Base ₹${benchmarkDetails.baseCostPerToken} × 1.3` : "Standard"}
                 </span>
               </div>
             </div>
