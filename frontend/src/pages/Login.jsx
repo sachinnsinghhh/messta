@@ -221,7 +221,7 @@ export default function Login() {
           <div className="flex items-center justify-between text-xs">
             <label className="font-bold text-gray-700">Select Account Type</label>
             <span className="text-[10px] font-semibold text-orange-600 uppercase tracking-wide">
-              {selectedPortal === "user" ? "Student" : selectedPortal === "admin" ? "Admin" : "Mess Partner"}
+              {selectedPortal === "user" ? "User Login" : selectedPortal === "admin" ? "Admin" : "Mess Partner"}
             </span>
           </div>
 
@@ -255,7 +255,7 @@ export default function Login() {
                 </div>
               </div>
               <div>
-                <span className="font-bold text-xs block text-gray-900">Student</span>
+                <span className="font-bold text-xs block text-gray-900">User Login</span>
                 <span className="text-[10px] text-gray-500 block leading-tight">Meal Passes</span>
               </div>
             </button>
