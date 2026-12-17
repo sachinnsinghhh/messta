@@ -2,6 +2,7 @@ import { API_BASE_URL } from "../config/api";
 import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../context/useAuth";
 import { useActiveMess } from "../context/useActiveMess";
+import { calculateMembershipPricing } from "../utils/membershipPricing";
 
 export default function OwnerMemberships() {
   const { currentUser } = useAuth();
@@ -345,7 +346,7 @@ export default function OwnerMemberships() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-gray-700 mb-1">
-                    Price (₹)
+                    Your Plan Rate (₹)
                   </label>
                   <input
                     type="number"
@@ -373,6 +374,22 @@ export default function OwnerMemberships() {
                   />
                 </div>
               </div>
+
+              {Number(newPrice) > 0 && (() => {
+                const preview = calculateMembershipPricing(newPrice);
+                return (
+                  <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[11px] space-y-1">
+                    <div className="flex items-center justify-between text-emerald-900 font-bold">
+                      <span>You Receive (100% of Plan Rate):</span>
+                      <span className="font-mono text-xs">₹{preview.ownerPayout}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-gray-600 font-medium">
+                      <span>Student Checkout Price (+11.5% Pass & Gateway Fee):</span>
+                      <span className="font-mono font-bold text-orange-600">₹{preview.studentPrice}</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Frequencies (1 to 8 meals per day) & Category */}
               <div className="grid grid-cols-2 gap-3">
@@ -658,19 +675,26 @@ export default function OwnerMemberships() {
                   No plans published yet. Use the Plan Engine on the left to create your first package.
                 </div>
               ) : (
-                plans.map((p) => (
+                plans.map((p) => {
+                  const pricing = calculateMembershipPricing(p.price);
+                  return (
                   <div
                     key={p._id}
                     className="p-4 rounded-2xl border border-gray-200 bg-gray-50/60 space-y-3 relative group"
                   >
-                    <div className="flex justify-between items-start">
+                    <div className="flex justify-between items-start gap-2">
                       <div>
                         <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-orange-100 text-orange-700 rounded-md">
                           {p.category}
                         </span>
                         <h4 className="font-extrabold text-sm text-gray-900 mt-1">{p.planName}</h4>
                       </div>
-                      <span className="font-black text-orange-600 text-base">₹{p.price}</span>
+                      <div className="text-right">
+                        <span className="font-black text-emerald-700 text-base block">₹{p.price}</span>
+                        <span className="text-[10px] text-gray-500 font-semibold block">
+                          Student pays ₹{pricing.studentPrice}
+                        </span>
+                      </div>
                     </div>
 
                     <p className="text-xs text-gray-500 line-clamp-2">{p.description || "Token-based mess plan."}</p>
@@ -690,7 +714,8 @@ export default function OwnerMemberships() {
                       Delete Plan ✕
                     </button>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

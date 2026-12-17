@@ -277,7 +277,7 @@ export default function SuperAdminFinance() {
             Master Network Financials & Partner Payouts
           </h1>
           <p className="text-xs text-stone-500 max-w-3xl leading-relaxed">
-            Central escrow monitoring, automated platform commission splitting (5% on Thalis + ₹150 flat per Pass), and partner mess settlements.
+            Central escrow monitoring, automated platform commission splitting (5% on Thalis + 10% Commission on Passes with 11.5% student pass markup), and partner mess settlements.
           </p>
         </div>
 
@@ -372,7 +372,7 @@ export default function SuperAdminFinance() {
               ₹{Number(macro.netPlatformRevenue || 0).toLocaleString("en-IN")}
             </div>
             <p className="text-xs text-purple-100 mt-1 font-medium">
-              5% on Thalis + ₹150 Flat per Pass
+              5% on Thalis + 10% Commission per Pass
             </p>
           </div>
           <div className="mt-3 pt-3 border-t border-white/20">
@@ -522,7 +522,7 @@ export default function SuperAdminFinance() {
                   <th className="py-3.5 px-4">Rank & Mess Partner</th>
                   <th className="py-3.5 px-4 text-center">Sales Volume</th>
                   <th className="py-3.5 px-4 text-right">Universal QR Gross</th>
-                  <th className="py-3.5 px-4 text-right">Messta Cut (5% + ₹150)</th>
+                  <th className="py-3.5 px-4 text-right">Messta Cut (5% / 10%)</th>
                   <th className="py-3.5 px-4 text-right">Mess Net Earnings</th>
                   <th className="py-3.5 px-4 text-right">Pending Payout</th>
                   <th className="py-3.5 px-4 text-center">Settlement Action</th>
@@ -711,7 +711,7 @@ export default function SuperAdminFinance() {
                   <h3 className="text-xs font-black uppercase tracking-wider text-purple-950">
                     Admin Commission Withdrawal Account (Your Bank)
                   </h3>
-                  <p className="text-[11px] text-purple-700">Account where your platform revenue (5% on thalis + ₹150/pass) is transferred.</p>
+                  <p className="text-[11px] text-purple-700">Account where your platform revenue (5% on thalis + 10% on passes) is transferred.</p>
                 </div>
               </div>
 

@@ -52,6 +52,9 @@ const subscriptionSchema = new mongoose.Schema(
       default: "paid",
     },
     amountPaid: { type: Number, default: 0 },
+    basePlanPrice: { type: Number, default: 0 },
+    platformCommission: { type: Number, default: 0 },
+    gatewayFee: { type: Number, default: 0 },
     merchantTransactionId: { type: String, default: null, index: true },
     isCommunityMember: { type: Boolean, default: true },
 

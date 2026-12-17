@@ -10,6 +10,10 @@ const StaffAttendance = require("../models/StaffAttendance");
 const InventoryItem = require("../models/InventoryItem");
 const InventoryTransaction = require("../models/InventoryTransaction");
 const { ADMIN_SECURITY_KEY, checkAdminKey } = require("../config/adminSecurity");
+const {
+  calculateMembershipPricing,
+  deriveBasePriceFromGross,
+} = require("../utils/membershipPricing");
 
 // Helper: Comprehensive Date filter range generator for Monthly & Yearly evaluation
 function getDateRange(period, customStart, customEnd, monthStr, yearStr) {
@@ -183,10 +187,14 @@ exports.getFinanceSummary = async (req, res) => {
 
     (allMessSubs || []).forEach((sub) => {
       let passPrice = 0;
-      if (sub.planId && sub.planId.price) {
+      if (sub.basePlanPrice && Number(sub.basePlanPrice) > 0) {
+        passPrice = Number(sub.basePlanPrice);
+      } else if (sub.planId && sub.planId.price) {
         passPrice = Number(sub.planId.price);
       } else if (sub.planId && planPriceMap.has(sub.planId.toString())) {
         passPrice = planPriceMap.get(sub.planId.toString());
+      } else if (sub.amountPaid && Number(sub.amountPaid) > 0) {
+        passPrice = deriveBasePriceFromGross(sub.amountPaid) || Number(sub.amountPaid);
       } else {
         passPrice = sub.totalTokens >= 60 ? 3000 : 1700;
       }
@@ -843,18 +851,31 @@ exports.getMasterAdminOverview = async (req, res) => {
       messSubs.forEach((sub) => {
         if (sub.status === "active") activePassholders += 1;
         let baseMessRate = 0;
-        if (sub.planId && sub.planId.price) {
+        if (sub.basePlanPrice && Number(sub.basePlanPrice) > 0) {
+          baseMessRate = Number(sub.basePlanPrice);
+        } else if (sub.planId && sub.planId.price) {
           baseMessRate = Number(sub.planId.price);
         } else if (sub.planId && planPriceMap.has(sub.planId.toString())) {
           baseMessRate = planPriceMap.get(sub.planId.toString());
+        } else if (sub.amountPaid && Number(sub.amountPaid) > 0) {
+          baseMessRate = deriveBasePriceFromGross(sub.amountPaid) || Number(sub.amountPaid);
         } else {
           baseMessRate = Number(sub.price) || (sub.totalTokens >= 60 ? 3000 : 1700);
         }
 
-        const studentTotalPaid = baseMessRate + 150; // Base mess rate + ₹150 flat Zero-Waste guarantee fee
+        const pricing = calculateMembershipPricing(baseMessRate);
+        const studentTotalPaid =
+          sub.amountPaid && Number(sub.amountPaid) > 0
+            ? Number(sub.amountPaid)
+            : pricing.studentPrice;
+        const passCommissionAmt =
+          sub.platformCommission && Number(sub.platformCommission) > 0
+            ? Number(sub.platformCommission)
+            : pricing.commissionAmount;
+
         passGrossCollected += studentTotalPaid;
-        passOwnerPayout += baseMessRate; // 100% of base mess rate retained by mess
-        passCommission += 150; // ₹150 flat fee retained by Messta
+        passOwnerPayout += baseMessRate; // 100% of original base mess rate retained by mess owner
+        passCommission += passCommissionAmt; // 10% (rounded up) Messta commission
       });
 
       // Mess Totals
@@ -920,7 +941,7 @@ exports.getMasterAdminOverview = async (req, res) => {
         platformCommission: messPlatformCommission,
         perPlateCommission: thaliCommission,
         membershipCommission: passCommission,
-        commissionTier: "5% on Thalis + ₹150 Flat per Pass",
+        commissionTier: "5% on Thalis + 10% on Passes",
 
         // Mess Owner Net Earnings
         netDueToOwner: messNetDueToOwner,
