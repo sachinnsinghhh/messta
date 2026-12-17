@@ -122,8 +122,9 @@ export default function PhoneVerificationModal({ isOpen, onClose, onVerified, ro
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl max-w-sm w-full border border-stone-200 shadow-2xl overflow-hidden p-6 text-center space-y-5 animate-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-sm w-full border border-stone-200 shadow-2xl overflow-hidden p-5 sm:p-6 pb-safe text-center space-y-5 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-150 max-h-[92vh] overflow-y-auto">
+        <div className="w-10 h-1 bg-stone-300 rounded-full mx-auto sm:hidden -mt-1" />
         
         {/* Invisible Recaptcha Mount Point */}
         <div id="recaptcha-verifier-box"></div>

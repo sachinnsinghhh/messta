@@ -211,10 +211,10 @@ export default function StudentMembership() {
   const activeMessObj = messes.find((m) => (m._id || m.id) === selectedMessId);
 
   return (
-    <div className="min-h-screen bg-gray-50/70 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+    <div className="min-h-screen bg-gray-50/70 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-5 sm:space-y-8">
       
       {/* ── TOP HERO HEADER & OUTLET SELECTION ── */}
-      <div className="bg-gradient-to-br from-orange-600 via-orange-700 to-amber-700 text-white rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="bg-gradient-to-br from-orange-600 via-orange-700 to-amber-700 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-sm space-y-4 sm:space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <span className="text-[10px] font-black uppercase tracking-widest bg-white/20 text-white px-2.5 py-1 rounded-full backdrop-blur-sm">

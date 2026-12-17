@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation, Link } from "react-router-dom";
 import Navbar from "./Navbar";
+import BottomNav from "./BottomNav";
 import Footer from "./Footer";
 import NotificationPermissionBanner from "./NotificationPermissionBanner";
 import PhoneVerificationModal from "./PhoneVerificationModal";
@@ -37,8 +38,9 @@ export default function Layout({ children }) {
   return (
     <div className="min-h-screen flex flex-col bg-gray-50/50 text-gray-900 selection:bg-orange-500 selection:text-white">
       <Navbar />
-      <main className="flex-1">{children}</main>
+      <main className={`flex-1 ${currentUser ? "pb-20 md:pb-0" : ""}`}>{children}</main>
       <Footer />
+      <BottomNav />
       <NotificationPermissionBanner />
 
       {/* Automatic Post-Login Phone Verification Prompt */}
@@ -57,12 +59,12 @@ export default function Layout({ children }) {
         }}
       />
 
-      {/* Floating Quick Action Pass Pill for Students on Mobile/Desktop */}
+      {/* Floating Quick Action Pass Pill for Students on Desktop (Mobile uses BottomNav) */}
       {currentUser &&
         activeRole !== "owner" &&
         activeRole !== "admin" &&
         location.pathname !== "/profile" && (
-          <div className="fixed bottom-5 right-5 z-40 animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <div className="hidden md:block fixed bottom-5 right-5 z-40 animate-in fade-in slide-in-from-bottom-3 duration-200">
             <Link
               to="/profile"
               className="bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 transition"

@@ -88,10 +88,10 @@ export default function UserProfile() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50/70 py-10 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-8">
+    <div className="min-h-screen bg-gray-50/70 py-4 sm:py-10 px-3 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-5 sm:space-y-8">
       
       {/* ── PROFILE HEADER CARD ── */}
-      <div className="bg-white rounded-3xl border border-gray-200/80 p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/80 p-4 sm:p-8 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 text-white font-black text-2xl flex items-center justify-center uppercase shadow-sm">
             {currentUser?.email?.[0] || "S"}
@@ -387,8 +387,45 @@ export default function UserProfile() {
                 No past orders found in this account.
               </div>
             ) : (
-              <div className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-xs">
-                <div className="overflow-x-auto">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200 overflow-hidden shadow-xs">
+                {/* Mobile Stacked Cards */}
+                <div className="md:hidden divide-y divide-gray-100">
+                  {pastOrders.map((ord) => (
+                    <div key={ord._id} className="p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold text-sm text-gray-900 truncate">{ord.messName}</p>
+                          {ord.thaliName && (
+                            <p className="text-xs text-gray-500 truncate">{ord.thaliName}</p>
+                          )}
+                        </div>
+                        <span className="font-black text-sm text-gray-900 shrink-0">₹{ord.amount}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-orange-600 uppercase">
+                          {ord.mealType} • {ord.bookingDate}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded">
+                            {ord.token}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                              ord.tokenStatus === "redeemed"
+                                ? "bg-gray-100 text-gray-600"
+                                : "bg-red-50 text-red-600"
+                            }`}
+                          >
+                            {ord.tokenStatus}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs text-gray-600">
                     <thead className="bg-gray-50 text-gray-700 uppercase font-black border-b border-gray-200 text-[10px] tracking-wider">
                       <tr>

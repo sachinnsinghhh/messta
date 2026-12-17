@@ -124,10 +124,10 @@ export default function FindMess() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50/50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-gray-50/50 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-4 sm:space-y-6">
       
       {/* ── SEARCH & FILTER HEADER (ZOMATO/SWIGGY STANDARD) ── */}
-      <div className="bg-white rounded-2xl p-6 sm:p-7 border border-gray-200 shadow-xs space-y-5">
+      <div className="bg-white rounded-2xl p-4 sm:p-7 border border-gray-200 shadow-xs space-y-4 sm:space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
@@ -203,15 +203,15 @@ export default function FindMess() {
           </button>
         </div>
 
-        {/* Quick Hub Chips */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          <span className="text-gray-500 font-medium text-xs">Campus Hubs:</span>
+        {/* Quick Hub Chips (Horizontal swipe strip on mobile) */}
+        <div className="flex items-center gap-2 pt-1 text-xs overflow-x-auto no-scrollbar sm:flex-wrap pb-1">
+          <span className="text-gray-500 font-medium text-xs shrink-0">Campus Hubs:</span>
           {POPULAR_HUBS.map((hub) => (
             <button
               key={hub}
               type="button"
               onClick={() => handleHubClick(hub)}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                 searchTerm.toLowerCase() === hub.toLowerCase()
                   ? "bg-orange-600 text-white"
                   : "bg-gray-100 hover:bg-gray-200 text-gray-700"
@@ -223,13 +223,13 @@ export default function FindMess() {
         </div>
 
         {/* Cuisine Chips */}
-        <div className="flex flex-wrap gap-2 pt-3 border-t border-gray-100">
+        <div className="flex items-center gap-2 pt-3 border-t border-gray-100 overflow-x-auto no-scrollbar sm:flex-wrap">
           {CUISINE_OPTIONS.map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setSelectedCuisine(c)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                 selectedCuisine === c
                   ? "bg-gray-900 text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"

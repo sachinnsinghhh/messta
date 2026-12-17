@@ -189,3 +189,35 @@
   animation: qrGlow 3s infinite ease-in-out;
 }
 
+/* ── MOBILE-FIRST NATIVE APP ERGONOMICS ── */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+/* Prevent iOS/Android mobile auto-zoom on form input focus */
+@media (max-width: 767px) {
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="search"],
+  textarea {
+    font-size: 16px;
+  }
+}
+

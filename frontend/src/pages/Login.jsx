@@ -137,10 +137,10 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-[92vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-[#FAF7F2]">
+    <div className="min-h-[calc(100vh-3.5rem)] flex items-center justify-center py-5 sm:py-12 px-3 sm:px-6 lg:px-8 bg-[#FAF7F2]">
       
       {/* ── HUMANIZED FOOD-TECH LOGIN CARD (ZOMATO/SWIGGY STANDARD) ── */}
-      <div className="w-full max-w-md bg-white rounded-3xl border border-gray-100 shadow-xl p-7 sm:p-9 space-y-6">
+      <div className="w-full max-w-md bg-white rounded-2xl sm:rounded-3xl border border-gray-100 shadow-xl p-5 sm:p-9 space-y-5 sm:space-y-6">
         
         {/* Official Brand Logo & Welcome */}
         <div className="text-center space-y-2">

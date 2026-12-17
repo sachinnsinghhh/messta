@@ -329,27 +329,27 @@ export default function Home() {
   }, [allMesses, userLocation, radiusKm, selectedCategory]);
 
   return (
-    <div className="min-h-screen bg-white pb-24 space-y-12">
+    <div className="min-h-screen bg-white pb-8 md:pb-24 space-y-6 sm:space-y-12">
       
-      {/* ── HUMANIZED CLEAN FOOD HERO SECTION (ZOMATO STYLE) ── */}
-      <section className="bg-gradient-to-b from-orange-50/70 via-orange-50/30 to-white text-gray-900 py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-gray-100">
-        <div className="max-w-4xl mx-auto text-center space-y-6">
+      {/* ── HUMANIZED CLEAN FOOD HERO SECTION (MOBILE-FIRST ZOMATO STYLE) ── */}
+      <section className="bg-gradient-to-b from-orange-50/70 via-orange-50/30 to-white text-gray-900 py-5 sm:py-14 px-3 sm:px-6 lg:px-8 border-b border-gray-100">
+        <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6">
 
           {/* Logo Showcase */}
           <div className="flex justify-center items-center">
             <img
               src={messtaLogo}
               alt="Messta Logo"
-              className="h-20 sm:h-24 object-contain"
+              className="h-14 sm:h-24 object-contain"
             />
           </div>
 
           {/* Natural, Grounded Headline */}
-          <div className="space-y-2 max-w-2xl mx-auto">
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight leading-tight">
+          <div className="space-y-1.5 sm:space-y-2 max-w-2xl mx-auto">
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-gray-900 tracking-tight leading-tight">
               {STUDENT_PUNCHLINES[punchlineIndex].title}
             </h1>
-            <p className="text-sm sm:text-base text-gray-600 leading-relaxed font-normal">
+            <p className="text-xs sm:text-base text-gray-600 leading-relaxed font-normal px-1">
               {STUDENT_PUNCHLINES[punchlineIndex].sub}
             </p>
 
@@ -414,9 +414,9 @@ export default function Home() {
             </button>
           </form>
 
-          {/* Campus Hub Links */}
-          <div className="pt-2 flex flex-wrap justify-center items-center gap-2 text-xs">
-            <span className="text-gray-500 font-medium text-xs">Popular Areas:</span>
+          {/* Campus Hub Links (Horizontal scroll strip on mobile) */}
+          <div className="pt-1 flex items-center sm:justify-center gap-2 text-xs overflow-x-auto no-scrollbar pb-1 px-1">
+            <span className="text-gray-500 font-medium text-xs shrink-0">Popular:</span>
             {["FC Road", "Kothrud (MIT)", "Karve Nagar", "Viman Nagar", "Hinjewadi", "Katraj"].map((area) => (
               <button
                 key={area}
@@ -425,7 +425,7 @@ export default function Home() {
                   const clean = area.split(" ")[0];
                   navigate(`/mess?search=${encodeURIComponent(clean)}`);
                 }}
-                className="bg-white hover:bg-orange-50 hover:text-orange-600 text-gray-600 text-xs font-medium px-3 py-1 rounded-full transition border border-gray-200 cursor-pointer"
+                className="bg-white hover:bg-orange-50 hover:text-orange-600 text-gray-600 text-xs font-medium px-3 py-1.5 rounded-full transition border border-gray-200 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 {area}
               </button>
@@ -488,14 +488,14 @@ export default function Home() {
       </section>
 
       {/* ── CLEAN PROXIMITY SECTION ── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {!userLocation ? (
-          <div className="bg-orange-50/60 rounded-2xl p-6 border border-orange-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="bg-orange-50/60 rounded-2xl p-4 sm:p-6 border border-orange-200 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
             <div className="space-y-1">
               <span className="text-[11px] font-bold text-orange-700 bg-orange-100 px-2 py-0.5 rounded">
                 Nearby Canteens
               </span>
-              <h3 className="text-base sm:text-lg font-bold text-gray-900">
+              <h3 className="text-sm sm:text-lg font-bold text-gray-900">
                 Find messes within walking distance of your hostel
               </h3>
               <p className="text-xs text-gray-600">
@@ -508,7 +508,7 @@ export default function Home() {
                 type="button"
                 onClick={handleRequestLocation}
                 disabled={locationStatus === "requesting"}
-                className="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {locationStatus === "requesting" ? "Detecting location..." : "Use current location"}
               </button>
@@ -612,8 +612,8 @@ export default function Home() {
       </section>
 
       {/* ── CUISINE & CATEGORY PILLS BAR ── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
           {[
             { id: "all", label: "All Messes" },
             { id: "veg", label: "Veg Only Mess" },
@@ -635,7 +635,7 @@ export default function Home() {
       </section>
 
       {/* ── MESSES GRID DISPLAY ── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="text-[11px] font-bold text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-md">

@@ -783,10 +783,10 @@ export default function OwnerDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50/70 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+    <div className="min-h-screen bg-gray-50/70 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-5 sm:space-y-8">
       
       {/* ── TOP OUTLET HEADER ── */}
-      <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -810,13 +810,13 @@ export default function OwnerDashboard() {
             </span>
           )}
 
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <select
               value={activeMessId}
               onChange={(e) => switchMess(e.target.value)}
               disabled={loadingMesses || allMesses.length === 0}
               aria-label="Active Mess Outlet"
-              className="appearance-none bg-stone-50 border border-stone-300 hover:border-stone-400 text-stone-900 text-xs font-medium py-2 pl-3.5 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
+              className="w-full sm:w-auto appearance-none bg-stone-50 border border-stone-300 hover:border-stone-400 text-stone-900 text-xs font-medium py-2.5 sm:py-2 pl-3.5 pr-8 rounded-xl sm:rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
             >
               {allMesses.length === 0 ? (
                 <option value="">No Outlets Found</option>

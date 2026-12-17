@@ -77,8 +77,11 @@ export default function DynamicQRModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-white text-gray-900 rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-gray-200 animate-in zoom-in-95 duration-200 flex flex-col">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
+      <div className="bg-white text-gray-900 rounded-t-3xl sm:rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-gray-200 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 flex flex-col max-h-[92vh] overflow-y-auto pb-safe">
+        <div className="pt-2.5 sm:hidden flex justify-center bg-gray-50/50">
+          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        </div>
         
         {/* Modal Header */}
         <div className="p-5 border-b border-gray-100 flex justify-between items-start bg-gray-50/50">

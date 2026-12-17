@@ -659,10 +659,10 @@ export default function OwnerMeals() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-50/60 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-stone-50/60 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-4 sm:space-y-6">
       
       {/* ── TOP OUTLET HEADER ── */}
-      <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -676,13 +676,13 @@ export default function OwnerMeals() {
         </div>
 
         {/* Outlet Switcher & Branch Management */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={activeMessId}
             onChange={(e) => switchMess(e.target.value)}
             disabled={loadingMesses || allMesses.length === 0}
             aria-label="Active Outlet Branch"
-            className="bg-stone-50 border border-stone-300 text-stone-900 text-xs font-medium py-2 px-3.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
+            className="flex-1 sm:flex-none min-w-0 bg-stone-50 border border-stone-300 text-stone-900 text-xs font-medium py-2.5 sm:py-2 px-3 rounded-xl sm:rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
           >
             {allMesses.length === 0 ? (
               <option value="">No Outlets Registered</option>
@@ -1053,7 +1053,41 @@ export default function OwnerMeals() {
               </span>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-stone-200 max-h-96 overflow-y-auto">
+            {/* Mobile Cards for Tomorrow's Diners */}
+            <div className="md:hidden divide-y divide-stone-100 rounded-xl border border-stone-200 max-h-96 overflow-y-auto">
+              {!headcountData?.diners || headcountData.diners.length === 0 ? (
+                <div className="py-8 text-center text-stone-400 text-xs font-medium">
+                  No diners recorded yet for tomorrow.
+                </div>
+              ) : (
+                headcountData.diners.map((d, idx) => (
+                  <div key={idx} className="p-3.5 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <strong className="font-semibold text-sm text-stone-900 block truncate">{d.studentName}</strong>
+                        <span className="text-[11px] text-stone-400 block truncate">{d.studentEmail}</span>
+                      </div>
+                      <span className="font-mono font-bold text-xs text-stone-900 bg-stone-100 px-2.5 py-1 rounded-lg shrink-0">
+                        {d.token}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-stone-700 uppercase">{d.mealPeriod} • {d.thaliName}</span>
+                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 ${
+                        d.bookingType === "membership_token"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-orange-50 text-orange-700 border border-orange-200"
+                      }`}>
+                        {d.bookingType === "membership_token" ? "Passholder" : "Paid Walk-in"}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto rounded-xl border border-stone-200 max-h-96 overflow-y-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="sticky top-0 bg-stone-50">
                   <tr className="text-[10px] font-bold uppercase tracking-wider text-stone-500 border-b border-stone-200">
@@ -1108,8 +1142,8 @@ export default function OwnerMeals() {
 
           {/* ── MODAL: EDIT CUT-OFF DEADLINE TIMES ── */}
           {showCutOffModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-              <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-stone-200 space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-200">
+              <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 pb-safe shadow-2xl border border-stone-200 space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200">
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
                   <div>
                     <span className="text-[10px] font-semibold uppercase text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-md">
@@ -1198,10 +1232,10 @@ export default function OwnerMeals() {
         </div>
       )}
       {activeTab === "thalis" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in duration-200">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 animate-in fade-in duration-200">
           
           {/* LEFT COLUMN: 3-STEP INSTANT THALI PUBLISHER */}
-          <div className="lg:col-span-7 bg-white p-6 sm:p-8 rounded-3xl border border-stone-200/90 shadow-xs space-y-6">
+          <div className="lg:col-span-7 bg-white p-4 sm:p-8 rounded-2xl sm:rounded-3xl border border-stone-200/90 shadow-xs space-y-5 sm:space-y-6">
             
             {/* Header */}
             <div className="border-b border-stone-100 pb-4">
@@ -1367,21 +1401,22 @@ export default function OwnerMeals() {
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { id: "both", label: "☀️🌙 Both (Lunch & Dinner)" },
-                  { id: "lunch", label: "☀️ Lunch Only" },
-                  { id: "dinner", label: "🌙 Dinner Only" },
+                  { id: "both", label: "☀️🌙 Both (Lunch & Dinner)", shortLabel: "☀️🌙 Both" },
+                  { id: "lunch", label: "☀️ Lunch Only", shortLabel: "☀️ Lunch" },
+                  { id: "dinner", label: "🌙 Dinner Only", shortLabel: "🌙 Dinner" },
                 ].map((slot) => (
                   <button
                     key={slot.id}
                     type="button"
                     onClick={() => setMealSlot(slot.id)}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border text-center transition cursor-pointer truncate ${
+                    className={`py-2.5 sm:py-2 px-2 sm:px-2.5 rounded-xl text-xs font-bold border text-center transition cursor-pointer ${
                       mealSlot === slot.id
                         ? "bg-stone-900 text-white border-stone-900 shadow-2xs"
                         : "bg-stone-50 text-stone-600 border-stone-200 hover:border-stone-300"
                     }`}
                   >
-                    {slot.label}
+                    <span className="sm:hidden">{slot.shortLabel}</span>
+                    <span className="hidden sm:inline">{slot.label}</span>
                   </button>
                 ))}
               </div>

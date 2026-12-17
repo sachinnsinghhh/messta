@@ -330,7 +330,7 @@ export default function MessDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50/70 py-10 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-6">
+    <div className="min-h-screen bg-gray-50/70 py-4 sm:py-10 px-3 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-4 sm:space-y-6">
       
       {/* Back Button */}
       <Link
@@ -340,10 +340,10 @@ export default function MessDetail() {
         ← Back to Pune Mess Directory
       </Link>
 
-      <div className="bg-white rounded-3xl border border-gray-200/80 overflow-hidden shadow-xs space-y-6">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/80 overflow-hidden shadow-xs space-y-4 sm:space-y-6">
         
         {/* Hero Photo Banner */}
-        <div className="relative h-64 sm:h-80 w-full bg-gray-100 overflow-hidden">
+        <div className="relative h-48 sm:h-80 w-full bg-gray-100 overflow-hidden">
           <img
             src={mess.imageUrl || "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=800"}
             alt={mess.name}
@@ -364,7 +364,7 @@ export default function MessDetail() {
         </div>
 
         {/* Content Body */}
-        <div className="p-6 sm:p-8 space-y-8">
+        <div className="p-4 sm:p-8 space-y-6 sm:space-y-8">
           
           {/* Header Row: Title, Phone & Seating */}
           <div className="border-b border-gray-100 pb-6">
@@ -509,7 +509,7 @@ export default function MessDetail() {
               </p>
             </div>
 
-            <div className={`grid grid-cols-1 ${mealSpreads.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-4`}>
+            <div className={`grid ${mealSpreads.length >= 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"} gap-2.5 sm:gap-4`}>
               {mealSpreads.map((spread) => {
                 const stats = getSpreadStats(spread.id);
                 const isSelected = selectedMeal === spread.id;
@@ -879,8 +879,9 @@ export default function MessDetail() {
       {selectedPlanForPayment && (() => {
         const selectedPricing = calculateMembershipPricing(selectedPlanForPayment.price);
         return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-gray-100 space-y-4 animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-7 pb-safe shadow-2xl border border-gray-100 space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
+            <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto sm:hidden -mt-1 mb-1" />
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
                 <span className="text-[10px] font-black uppercase text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">

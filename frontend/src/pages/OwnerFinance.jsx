@@ -72,10 +72,10 @@ export default function OwnerFinance() {
   const todayDateStr = new Date().toISOString().split("T")[0];
 
   return (
-    <div className="min-h-screen bg-stone-50/60 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-stone-50/60 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-4 sm:space-y-6">
 
       {/* ── TOP HEADER & CONTROLS ── */}
-      <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -282,8 +282,46 @@ export default function OwnerFinance() {
           </div>
         </div>
 
-        {/* Table Content */}
-        <div className="overflow-x-auto">
+        {/* Table / Mobile Cards Content */}
+        <div className="md:hidden divide-y divide-stone-100">
+          {dailyBreakdown.length === 0 ? (
+            <div className="py-12 text-center text-stone-400">
+              <div className="text-3xl mb-2">📅</div>
+              <div className="text-xs font-bold text-stone-700">No Daily Breakdown Available</div>
+            </div>
+          ) : (
+            dailyBreakdown.map((row) => {
+              const isToday = row.date === todayDateStr;
+              return (
+                <div key={row.date} className={`p-3.5 space-y-2 ${isToday ? "bg-amber-50/60" : ""}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-stone-900">{row.dayLabel}</span>
+                      {isToday && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-200 text-amber-800 text-[9px] font-black uppercase">
+                          Today
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-black text-emerald-700 text-sm">
+                      ₹{Number(row.totalEarned || 0).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-stone-600">
+                    <span>
+                      Thalis: <strong>{row.platesSold || 0}</strong> ({row.thaliNet > 0 ? `₹${Number(row.thaliNet).toLocaleString("en-IN")}` : "₹0"})
+                    </span>
+                    <span>
+                      Passes: <strong>{row.passesSold || 0}</strong> ({row.passEarned > 0 ? `₹${Number(row.passEarned).toLocaleString("en-IN")}` : "₹0"})
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           {dailyBreakdown.length === 0 ? (
             <div className="py-16 text-center text-stone-400">
               <div className="text-4xl mb-3">📅</div>

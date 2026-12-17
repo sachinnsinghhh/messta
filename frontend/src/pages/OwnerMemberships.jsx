@@ -217,10 +217,10 @@ export default function OwnerMemberships() {
   const totalTokensInCirculation = subscribers.reduce((acc, s) => acc + (s.remainingTokens || 0), 0);
 
   return (
-    <div className="min-h-screen bg-gray-50/70 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+    <div className="min-h-screen bg-gray-50/70 py-4 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-5 sm:space-y-8">
       
       {/* ── TOP OUTLET SELECTION HEADER ── */}
-      <div className="bg-white rounded-3xl p-6 border border-gray-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-gray-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
         <div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse"></span>
@@ -567,8 +567,79 @@ export default function OwnerMemberships() {
               </div>
             </div>
 
-            {/* Table */}
-            <div className="overflow-x-auto">
+            {/* Mobile Stacked Cards */}
+            <div className="md:hidden divide-y divide-gray-100">
+              {loading ? (
+                <div className="py-8 text-center text-gray-400 text-xs">Loading student passes...</div>
+              ) : filteredSubscribers.length === 0 ? (
+                <div className="py-8 text-center text-gray-400 text-xs">No students matching search filter.</div>
+              ) : (
+                filteredSubscribers.map((sub) => {
+                  const percentLeft = Math.round((sub.remainingTokens / sub.totalTokens) * 100);
+                  const isLow = percentLeft <= 20;
+                  return (
+                    <div key={sub._id} className="py-3.5 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-extrabold text-sm text-gray-900 truncate">{sub.userName}</p>
+                          <p className="text-[11px] text-gray-500 truncate">{sub.userEmail}</p>
+                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                            {sub.passCode && (
+                              <span className="font-mono text-[10px] font-bold text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded">
+                                {sub.passCode}
+                              </span>
+                            )}
+                            <span className="text-[11px] font-semibold text-gray-700">
+                              {sub.planName}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase shrink-0 ${
+                            sub.status === "active"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : sub.status === "exhausted"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {sub.status}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex-1">
+                          <div className="flex justify-between items-center text-[11px] font-bold text-gray-700 mb-1">
+                            <span>{sub.remainingTokens} / {sub.totalTokens} tokens</span>
+                            <span className={isLow ? "text-red-600 font-black" : "text-emerald-700"}>
+                              {percentLeft}%
+                            </span>
+                          </div>
+                          <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                isLow ? "bg-red-500" : percentLeft < 50 ? "bg-amber-500" : "bg-emerald-500"
+                              }`}
+                              style={{ width: `${percentLeft}%` }}
+                            />
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCancelSubscription(sub._id)}
+                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-lg text-[10px] uppercase transition shrink-0"
+                        >
+                          Discontinue
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-gray-100 text-[10px] font-black text-gray-400 uppercase tracking-wider">

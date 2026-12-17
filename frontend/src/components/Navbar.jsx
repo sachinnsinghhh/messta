@@ -23,32 +23,33 @@ export default function Navbar() {
   const isActive = (path) => location.pathname === path;
 
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-14 md:h-16">
           
           {/* Brand Logo & Location */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <Link
               to={activeRole === "admin" ? "/admin/finance" : activeRole === "owner" ? "/owner/meals" : "/"}
-              className="flex items-center gap-2.5 group"
+              className="flex items-center gap-2 sm:gap-2.5 group shrink-0"
             >
               <img
                 src={messtaIcon}
                 alt="Messta Logo"
-                className="w-9 h-9 object-contain group-hover:scale-105 transition-transform"
+                className="w-8 h-8 md:w-9 md:h-9 object-contain group-hover:scale-105 transition-transform"
               />
-              <span className="text-xl font-bold tracking-tight text-gray-900">
+              <span className="text-lg md:text-xl font-bold tracking-tight text-gray-900">
                 Messta
               </span>
             </Link>
 
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 pl-3 border-l border-gray-200">
-              <svg className="w-3.5 h-3.5 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="flex items-center gap-1 text-[11px] sm:text-xs text-gray-500 pl-2.5 sm:pl-3 border-l border-gray-200 truncate">
+              <svg className="w-3.5 h-3.5 text-orange-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
-              <span className="font-medium text-gray-700">Pune Campuses</span>
+              <span className="font-medium text-gray-700 sm:hidden">Pune</span>
+              <span className="font-medium text-gray-700 hidden sm:inline">Pune Campuses</span>
             </div>
           </div>
 
@@ -237,22 +238,22 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Mobile Menu Hamburger Button */}
+          {/* Mobile Account Trigger (Primary navigation lives in BottomNav on mobile) */}
           {currentUser && (
-            <div className="flex items-center gap-2 md:hidden">
+            <div className="flex items-center gap-1.5 md:hidden">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100"
-                aria-label="Toggle navigation menu"
+                className="w-9 h-9 rounded-full bg-stone-100 border border-stone-200 text-stone-800 font-bold text-xs flex items-center justify-center active:scale-95 transition cursor-pointer"
+                aria-label="Open account menu"
               >
-                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  {mobileMenuOpen ? (
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  ) : (
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                  )}
-                </svg>
+                {mobileMenuOpen ? (
+                  <svg className="w-4 h-4 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                ) : (
+                  <span>{(currentUser.displayName || currentUser.email || "U").charAt(0).toUpperCase()}</span>
+                )}
               </button>
             </div>
           )}
@@ -260,111 +261,51 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer Dropdown */}
+      {/* Mobile Compact Account Sheet */}
       {mobileMenuOpen && currentUser && (
-        <div className="md:hidden border-t border-gray-200 bg-white px-4 pt-3 pb-6 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
-          {(activeRole === "owner" || location.pathname.startsWith("/owner")) ? (
-            <div className="flex flex-col gap-1.5">
-              <Link
-                to="/owner/meals"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-gray-700 hover:text-orange-600 py-1.5"
-              >
-                Daily Menu & Pricing
-              </Link>
-              <Link
-                to="/owner"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-gray-700 hover:text-orange-600 py-1.5"
-              >
-                Live Counter & Mess Setup
-              </Link>
-              <Link
-                to="/owner/memberships"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-gray-700 hover:text-orange-600 py-1.5"
-              >
-                Membership Plans & CRM
-              </Link>
-              <Link
-                to="/owner/finance"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-gray-700 hover:text-orange-600 py-1.5"
-              >
-                Finances
-              </Link>
-              {activeRole === "admin" && (
-                <Link
-                  to="/admin/finance"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="text-sm font-medium text-purple-700 py-1.5 border-t border-gray-100 pt-2 flex items-center gap-1.5"
-                >
-                  Platform Admin Console
-                </Link>
-              )}
+        <div className="md:hidden border-t border-gray-200 bg-white px-4 py-4 space-y-3 animate-in fade-in slide-in-from-top-2 duration-150 shadow-lg">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-orange-50 border border-orange-200 text-orange-700 font-bold text-sm flex items-center justify-center shrink-0">
+              {(currentUser.displayName || currentUser.email || "U").charAt(0).toUpperCase()}
             </div>
-          ) : activeRole === "admin" ? (
-            <div className="flex flex-col gap-1.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-gray-900 truncate">
+                {currentUser.displayName || currentUser.email?.split("@")[0]}
+              </p>
+              <p className="text-xs text-gray-500 truncate">{currentUser.email}</p>
+            </div>
+            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200 shrink-0">
+              {activeRole === "admin" ? "Admin" : activeRole === "owner" ? "Owner" : "User"}
+            </span>
+          </div>
+
+          {activeRole === "admin" && (
+            <div className="grid grid-cols-2 gap-2 pt-1">
               <Link
                 to="/admin/finance"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-purple-700 py-1.5"
+                className="py-2.5 px-3 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold text-center"
               >
-                Financial Overview
+                Admin Finance
               </Link>
               <Link
-                to="/admin/verifications"
+                to="/owner/meals"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-medium text-gray-700 py-1.5"
+                className="py-2.5 px-3 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold text-center"
               >
-                FSSAI Verifications
-              </Link>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <Link
-                to="/"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-semibold text-gray-700 py-1.5"
-              >
-                Home
-              </Link>
-              <Link
-                to="/mess"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-semibold text-gray-700 py-1.5"
-              >
-                Find Mess
-              </Link>
-              <Link
-                to="/membership"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-bold text-orange-600 py-1.5 flex items-center gap-2"
-              >
-                <span>🎟️</span> Student Membership Pass
-              </Link>
-              <Link
-                to="/profile"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-sm font-semibold text-gray-700 py-1.5"
-              >
-                My Bookings
+                Mess Portal
               </Link>
             </div>
           )}
 
-          <div className="pt-2">
+          <div className="flex items-center gap-2 pt-1">
             {isInstalled ? (
-              <button
-                type="button"
-                disabled
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-gray-100 text-gray-500 text-xs font-semibold rounded-xl border border-gray-200 cursor-default opacity-85"
-              >
+              <div className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 bg-gray-100 text-gray-500 text-xs font-semibold rounded-xl border border-gray-200">
                 <svg className="w-4 h-4 text-green-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                 </svg>
-                <span>App Installed on Device ✓</span>
-              </button>
+                <span>Installed ✓</span>
+              </div>
             ) : (
               <button
                 type="button"
@@ -372,25 +313,22 @@ export default function Navbar() {
                   setMobileMenuOpen(false);
                   installApp();
                 }}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-orange-600 hover:bg-orange-700 active:scale-95 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 bg-orange-600 hover:bg-orange-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-xs transition cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
-                <span>Install Messta App</span>
+                <span>Install App</span>
               </button>
             )}
-          </div>
 
-          <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
-            <span className="text-xs text-gray-500 truncate max-w-[180px]">{currentUser.email}</span>
             <button
               type="button"
               onClick={() => {
                 handleLogout();
                 setMobileMenuOpen(false);
               }}
-              className="text-xs font-bold text-red-600"
+              className="py-2.5 px-4 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition cursor-pointer"
             >
               Sign Out
             </button>
