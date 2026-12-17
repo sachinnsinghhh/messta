@@ -8,7 +8,7 @@ const Order = require("../models/order");
 const { creditPartnerWallet } = require("../controllers/walletcontroller");
 const {
   calculateMembershipPricing,
-  deriveBasePriceFromGross,
+  deriveMembershipFromTotal,
 } = require("../utils/membershipPricing");
 const {
   evaluateCutOff,
@@ -135,20 +135,22 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const passCode = `PASS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-
-    // Resolve authoritative base mess plan price & calculate 11.5% student price / 10% commission
-    let baseMessPrice = 2400;
+    let pricing;
     if (planId) {
       const planDoc = await MessPlan.findById(planId);
-      if (planDoc?.price) baseMessPrice = Number(planDoc.price);
+      const baseMessPrice = planDoc?.price ? Number(planDoc.price) : (Number(req.body.basePrice) || 2400);
+      pricing = calculateMembershipPricing(baseMessPrice);
     } else if (req.body.basePrice) {
-      baseMessPrice = Number(req.body.basePrice);
+      pricing = calculateMembershipPricing(req.body.basePrice);
     } else if (req.body.price) {
-      baseMessPrice = deriveBasePriceFromGross(req.body.price) || Number(req.body.price);
+      pricing = deriveMembershipFromTotal(req.body.price);
+    } else {
+      pricing = calculateMembershipPricing(2400);
     }
 
-    const pricing = calculateMembershipPricing(baseMessPrice);
+    const { basePrice: baseMessPrice, commission, totalPrice: totalCollected } = pricing;
+
+    const passCode = `PASS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
     const newSub = new Subscription({
       userId,
@@ -166,29 +168,29 @@ router.post("/", async (req, res) => {
       remainingTokens: Number(totalTokens),
       status: "active",
       paymentStatus: "paid",
-      amountPaid: pricing.studentPrice,
-      basePlanPrice: pricing.basePrice,
-      platformCommission: pricing.commissionAmount,
-      gatewayFee: pricing.gatewayFee,
+      amountPaid: totalCollected,
+      basePlanPrice: baseMessPrice,
+      platformCommission: commission,
       isCommunityMember: true,
       dailyRedemptions: [],
     });
 
     const savedSub = await newSub.save();
 
-    // Messta Virtual Escrow Ledger: credit mess wallet 100% of base rate & split 10% commission (+1.5% PG buffer)
+    // Messta Virtual Escrow Ledger: credit mess 100% of base plan price and retain 11.5% (rounded up) commission
     try {
       const passTokens = Number(totalTokens) || Number(savedSub.totalTokens) || 60;
 
       await creditPartnerWallet({
         messId,
-        grossAmount: pricing.studentPrice,
-        basePrice: pricing.basePrice,
+        grossAmount: totalCollected,
+        baseAmount: baseMessPrice,
+        commissionAmount: commission,
         commissionType: "membership",
         source: "membership_pass",
         tokens: passTokens,
         title: `${userName || "Student"} - ${planName || "Zero-Waste Monthly Pass"}`,
-        description: `Student purchased ${passTokens}-token Zero-Waste Pass for ₹${pricing.studentPrice} (Base Plan ₹${pricing.basePrice} + 11.5% Pass & Gateway Fee ₹${pricing.totalPlatformCharge}). Credited ₹${pricing.basePrice} (100% of mess rate) to mess wallet; Messta 10% commission: ₹${pricing.commissionAmount}.`,
+        description: `Student purchased ${passTokens}-token Zero-Waste Pass for ₹${totalCollected} (Base Plan ₹${baseMessPrice} + 11.5% Messta commission ₹${commission}). Credited ₹${baseMessPrice} (100% of mess rate) to mess wallet; retained ₹${commission} commission.`,
         studentName: userName || userEmail || "Student",
         orderId: passCode,
         paymentMethod: "upi_qr",

@@ -346,7 +346,7 @@ export default function OwnerMemberships() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-gray-700 mb-1">
-                    Your Plan Rate (₹)
+                    Your Plan Cost (₹)
                   </label>
                   <input
                     type="number"
@@ -375,17 +375,22 @@ export default function OwnerMemberships() {
                 </div>
               </div>
 
+              {/* Live Student Price & Owner Payout Preview */}
               {Number(newPrice) > 0 && (() => {
                 const preview = calculateMembershipPricing(newPrice);
                 return (
-                  <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[11px] space-y-1">
-                    <div className="flex items-center justify-between text-emerald-900 font-bold">
-                      <span>You Receive (100% of Plan Rate):</span>
-                      <span className="font-mono text-xs">₹{preview.ownerPayout}</span>
+                  <div className="p-3 rounded-xl bg-orange-50/70 border border-orange-200 text-[11px] space-y-1">
+                    <div className="flex justify-between text-gray-700">
+                      <span>Your Mess Payout (100%):</span>
+                      <strong className="text-emerald-700">₹{preview.ownerPayout}</strong>
                     </div>
-                    <div className="flex items-center justify-between text-gray-600 font-medium">
-                      <span>Student Checkout Price (+11.5% Pass & Gateway Fee):</span>
-                      <span className="font-mono font-bold text-orange-600">₹{preview.studentPrice}</span>
+                    <div className="flex justify-between text-gray-600">
+                      <span>Messta Fee (+11.5% rounded up):</span>
+                      <span className="font-semibold">+₹{preview.commission}</span>
+                    </div>
+                    <div className="flex justify-between pt-1 border-t border-orange-200/70 font-black text-gray-900">
+                      <span>Student Checkout Price:</span>
+                      <span className="text-orange-600">₹{preview.totalPrice}</span>
                     </div>
                   </div>
                 );
@@ -682,7 +687,7 @@ export default function OwnerMemberships() {
                     key={p._id}
                     className="p-4 rounded-2xl border border-gray-200 bg-gray-50/60 space-y-3 relative group"
                   >
-                    <div className="flex justify-between items-start gap-2">
+                    <div className="flex justify-between items-start">
                       <div>
                         <span className="text-[10px] font-black uppercase px-2 py-0.5 bg-orange-100 text-orange-700 rounded-md">
                           {p.category}
@@ -690,9 +695,9 @@ export default function OwnerMemberships() {
                         <h4 className="font-extrabold text-sm text-gray-900 mt-1">{p.planName}</h4>
                       </div>
                       <div className="text-right">
-                        <span className="font-black text-emerald-700 text-base block">₹{p.price}</span>
-                        <span className="text-[10px] text-gray-500 font-semibold block">
-                          Student pays ₹{pricing.studentPrice}
+                        <span className="font-black text-emerald-700 text-base block">₹{pricing.basePrice}</span>
+                        <span className="text-[9px] text-gray-500 font-semibold block">
+                          Student pays ₹{pricing.totalPrice} (+11.5%)
                         </span>
                       </div>
                     </div>

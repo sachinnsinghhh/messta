@@ -9,7 +9,7 @@ const { creditPartnerWallet } = require("./walletcontroller");
 const { sendInstantBookingPush } = require("./notificationController");
 const {
   calculateMembershipPricing,
-  deriveBasePriceFromGross,
+  deriveMembershipFromTotal,
 } = require("../utils/membershipPricing");
 
 // Helper to generate a 4-character pickup token (e.g., MESSTA-7A8B)
@@ -117,33 +117,35 @@ const finalizePaymentSuccess = async ({ merchantTransactionId, paymentId, utrNum
       token: sub.passCode,
     }).catch(() => {});
 
-    // Escrow ledger automatic split (100% of Base Mess Plan to Mess Partner, 10% Commission + 1.5% PG Buffer to Messta)
+    // Escrow ledger automatic split (100% of Base Mess Plan to Mess Partner, 11.5% rounded up commission to Messta)
     try {
-      let baseMessPrice = 1700;
-      if (sub.basePlanPrice && Number(sub.basePlanPrice) > 0) {
-        baseMessPrice = Number(sub.basePlanPrice);
-      } else if (sub.planId) {
+      let pricing;
+      if (sub.planId) {
         const planDoc = await MessPlan.findById(sub.planId);
-        if (planDoc?.price) baseMessPrice = Number(planDoc.price);
-      } else if (sub.amountPaid) {
-        baseMessPrice = deriveBasePriceFromGross(sub.amountPaid) || Number(sub.amountPaid);
+        if (planDoc?.price) {
+          pricing = calculateMembershipPricing(planDoc.price);
+        }
+      }
+      if (!pricing && sub.amountPaid) {
+        pricing = deriveMembershipFromTotal(sub.amountPaid);
+      }
+      if (!pricing) {
+        pricing = calculateMembershipPricing(1700);
       }
 
-      const pricing = calculateMembershipPricing(baseMessPrice);
-      const totalCollected = sub.amountPaid && Number(sub.amountPaid) > 0
-        ? Number(sub.amountPaid)
-        : pricing.studentPrice;
+      const { basePrice: baseMessPrice, commission, totalPrice: totalCollected } = pricing;
       const passTokens = Number(sub.totalTokens) || 30;
 
       await creditPartnerWallet({
         messId: sub.messId,
         grossAmount: totalCollected,
-        basePrice: pricing.basePrice,
+        baseAmount: baseMessPrice,
+        commissionAmount: commission,
         commissionType: "membership",
         source: "membership_pass",
         tokens: passTokens,
         title: `${sub.userName || "Student"} - ${sub.planName || "Monthly Pass"}`,
-        description: `Student paid ₹${totalCollected} via PhonePe UPI (Base Mess Rate ₹${pricing.basePrice} + 11.5% Pass & Gateway Fee ₹${totalCollected - pricing.basePrice}). Credited ₹${pricing.basePrice} (100% of mess rate) to mess partner wallet; Messta 10% commission: ₹${pricing.commissionAmount}.`,
+        description: `Student paid ₹${totalCollected} via PhonePe UPI (Base Mess Rate ₹${baseMessPrice} + 11.5% Messta commission ₹${commission}). Credited ₹${baseMessPrice} (100% of mess rate) to mess partner wallet.`,
         studentName: sub.userName || sub.userEmail || "Student",
         orderId: sub.passCode,
         paymentMethod: "phonepe_upi",
@@ -209,7 +211,7 @@ exports.initiatePayment = async (req, res) => {
 
     let createdRecord = null;
     let pickupToken = null;
-    let authoritativeAmount = Number(amount);
+    let payableAmount = Number(amount);
 
     if (bookingType === "per_plate") {
       pickupToken = generateToken();
@@ -225,7 +227,7 @@ exports.initiatePayment = async (req, res) => {
         thaliName: thaliName || "Standard Daily Thali",
         thaliCategory: thaliCategory || "Veg",
         bookingDate: bookingDate || new Date().toISOString().split("T")[0],
-        amount: authoritativeAmount,
+        amount: payableAmount,
         razorpayOrderId: merchantTransactionId, // Stored as gateway txn id
         token: pickupToken,
         paymentStatus: "pending",
@@ -234,17 +236,18 @@ exports.initiatePayment = async (req, res) => {
       });
       createdRecord = await order.save();
     } else {
-      // Membership Pass: compute authoritative student price (+11.5% rounded up) from MessPlan
-      let basePlanPrice = deriveBasePriceFromGross(authoritativeAmount) || authoritativeAmount;
+      // Membership Pass — enforce authoritative 11.5% (rounded up) calculation when planId is present
+      let pricing;
       if (planId) {
         const planDoc = await MessPlan.findById(planId).lean();
         if (planDoc?.price) {
-          basePlanPrice = Number(planDoc.price);
+          pricing = calculateMembershipPricing(planDoc.price);
+          payableAmount = pricing.totalPrice;
         }
       }
-      const pricing = calculateMembershipPricing(basePlanPrice);
-      authoritativeAmount = pricing.studentPrice || authoritativeAmount;
-
+      if (!pricing) {
+        pricing = deriveMembershipFromTotal(payableAmount);
+      }
       const passCode = `PASS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
       pickupToken = passCode;
       const sub = new Subscription({
@@ -263,10 +266,9 @@ exports.initiatePayment = async (req, res) => {
         remainingTokens: Number(totalTokens) || 30,
         status: "pending_payment",
         paymentStatus: "pending",
-        amountPaid: authoritativeAmount,
+        amountPaid: payableAmount,
         basePlanPrice: pricing.basePrice,
-        platformCommission: pricing.commissionAmount,
-        gatewayFee: pricing.gatewayFee,
+        platformCommission: pricing.commission,
         merchantTransactionId,
         isCommunityMember: true,
         dailyRedemptions: [],
@@ -275,14 +277,14 @@ exports.initiatePayment = async (req, res) => {
     }
 
     const { env, merchantId, saltKey, saltIndex, hostUrl } = getPhonePeConfig();
-    const amountInPaise = Math.round(authoritativeAmount * 100);
+    const amountInPaise = Math.round(payableAmount * 100);
 
     const frontendBase = process.env.FRONTEND_URL || "http://localhost:5173";
     const backendBase = process.env.BACKEND_URL || "http://localhost:5000";
 
     // 1-Tap Direct UPI Intent Deep Link (Opens GPay, PhonePe, Paytm directly on student's mobile!)
     const paymentNote = bookingType === "membership_pass" ? `Messta Pass ${pickupToken}` : `Messta Thali ${pickupToken}`;
-    const directUpiIntentUrl = `upi://pay?pa=${encodeURIComponent(centralUpiId)}&pn=${encodeURIComponent(centralBusinessName)}&am=${authoritativeAmount}&tr=${merchantTransactionId}&tn=${encodeURIComponent(paymentNote)}&cu=INR`;
+    const directUpiIntentUrl = `upi://pay?pa=${encodeURIComponent(centralUpiId)}&pn=${encodeURIComponent(centralBusinessName)}&am=${payableAmount}&tr=${merchantTransactionId}&tn=${encodeURIComponent(paymentNote)}&cu=INR`;
 
     // Construct standard PhonePe PG Payload
     const phonePePayload = {
@@ -331,7 +333,7 @@ exports.initiatePayment = async (req, res) => {
       success: true,
       bookingType,
       merchantTransactionId,
-      amount: authoritativeAmount,
+      amount: payableAmount,
       token: pickupToken,
       upiIntentUrl: directUpiIntentUrl,
       paymentUrl: phonePeRedirectUrl || `${frontendBase}/payment-status?txnId=${merchantTransactionId}&mock=true`,

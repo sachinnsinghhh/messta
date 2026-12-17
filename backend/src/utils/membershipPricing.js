@@ -1,53 +1,55 @@
+const MEMBERSHIP_COMMISSION_RATE = 0.115;
+
 /**
- * Zero-Waste Membership Pass Pricing Engine
- *
- * Rules:
- * - Mess owner receives 100% of their original membership cost (basePrice).
- * - Student-facing price = basePrice + 11.5%, rounded up to nearest whole rupee (Math.ceil).
- * - Messta net platform commission = 10% of basePrice, rounded up (Math.ceil).
- * - Gateway / processing fee buffer = remaining surcharge (~1.5%).
+ * Computes membership pricing with an 11.5% Messta platform commission
+ * rounded up to the upper integer rupee.
+ * The mess owner receives 100% of basePrice as-is.
  */
-
-function ceilRupee(value) {
-  return Math.ceil(Number(Number(value).toFixed(6)));
-}
-
-function calculateMembershipPricing(rawBasePrice) {
-  const basePrice = Math.max(0, Number(rawBasePrice) || 0);
-  if (basePrice <= 0) {
-    return {
-      basePrice: 0,
-      studentPrice: 0,
-      commissionAmount: 0,
-      gatewayFee: 0,
-      totalPlatformCharge: 0,
-      ownerPayout: 0,
-    };
-  }
-
-  const studentPrice = ceilRupee(basePrice * 1.115);
-  const commissionAmount = ceilRupee(basePrice * 0.10);
-  const totalPlatformCharge = Math.max(0, studentPrice - basePrice);
-  const gatewayFee = Math.max(0, totalPlatformCharge - commissionAmount);
+function calculateMembershipPricing(basePrice) {
+  const numericBase = Math.max(0, Number(basePrice) || 0);
+  const commission = Math.ceil(Number((numericBase * MEMBERSHIP_COMMISSION_RATE).toFixed(6)));
+  const totalPrice = Math.ceil(Number((numericBase + commission).toFixed(6)));
 
   return {
+    basePrice: numericBase,
+    commission,
+    totalPrice,
+    ownerPayout: numericBase,
+  };
+}
+
+/**
+ * Recovers { basePrice, commission, totalPrice, ownerPayout } when only
+ * the total student-paid amount is known (e.g. legacy/simulated payloads).
+ */
+function deriveMembershipFromTotal(totalPaid) {
+  const total = Math.max(0, Number(totalPaid) || 0);
+  if (total <= 0) {
+    return calculateMembershipPricing(0);
+  }
+
+  const approxBase = Math.floor(Number((total / (1 + MEMBERSHIP_COMMISSION_RATE)).toFixed(6)));
+  for (const candidate of [approxBase, approxBase + 1, approxBase - 1]) {
+    if (candidate >= 0) {
+      const calc = calculateMembershipPricing(candidate);
+      if (calc.totalPrice === total) {
+        return calc;
+      }
+    }
+  }
+
+  const fallbackCommission = Math.ceil(Number((approxBase * MEMBERSHIP_COMMISSION_RATE).toFixed(6)));
+  const basePrice = Math.max(0, total - fallbackCommission);
+  return {
     basePrice,
-    studentPrice,
-    commissionAmount,
-    gatewayFee,
-    totalPlatformCharge,
+    commission: total - basePrice,
+    totalPrice: total,
     ownerPayout: basePrice,
   };
 }
 
-function deriveBasePriceFromGross(rawGrossAmount) {
-  const gross = Math.max(0, Number(rawGrossAmount) || 0);
-  if (gross <= 0) return 0;
-  return Math.floor(Number((gross / 1.115).toFixed(6)));
-}
-
 module.exports = {
+  MEMBERSHIP_COMMISSION_RATE,
   calculateMembershipPricing,
-  deriveBasePriceFromGross,
-  ceilRupee,
+  deriveMembershipFromTotal,
 };

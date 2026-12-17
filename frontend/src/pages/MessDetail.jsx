@@ -229,7 +229,7 @@ export default function MessDetail() {
       navigate("/login", { state: { from: location } });
       return;
     }
-    const pricing = calculateMembershipPricing(plan.price);
+    const { totalPrice } = calculateMembershipPricing(plan.price);
     setPhonePePassData({
       bookingType: "membership_pass",
       messId: id,
@@ -239,7 +239,7 @@ export default function MessDetail() {
       frequency: plan.frequency,
       mealsPerDay: plan.mealsPerDay || 2,
       totalTokens: plan.totalTokens,
-      amount: pricing.studentPrice,
+      amount: totalPrice,
       userId: currentUser.uid,
       userName: currentUser.displayName || currentUser.email.split("@")[0],
       userEmail: currentUser.email,
@@ -253,7 +253,7 @@ export default function MessDetail() {
   const handleConfirmMembershipPayment = async () => {
     if (!selectedPlanForPayment || !currentUser) return;
     setSubmittingPayment(true);
-    const pricing = calculateMembershipPricing(selectedPlanForPayment.price);
+    const { basePrice, totalPrice } = calculateMembershipPricing(selectedPlanForPayment.price);
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/subscriptions`, {
@@ -271,8 +271,8 @@ export default function MessDetail() {
           frequency: selectedPlanForPayment.frequency,
           mealsPerDay: selectedPlanForPayment.mealsPerDay || 2,
           totalTokens: selectedPlanForPayment.totalTokens,
-          basePrice: pricing.basePrice,
-          price: pricing.studentPrice,
+          basePrice,
+          price: totalPrice,
           utrNumber: membershipUtr,
         }),
       });
@@ -786,9 +786,7 @@ export default function MessDetail() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {messPlans.map((p) => {
                   const isCurrentActive = studentPass?.planId === p._id && studentPass?.status === "active";
-
-                  const pricing = calculateMembershipPricing(p.price);
-                  const perMealDisplay = Math.ceil(pricing.studentPrice / (Number(p.totalTokens) || 1));
+                  const { basePrice, commission, totalPrice } = calculateMembershipPricing(p.price);
 
                   return (
                     <div
@@ -809,8 +807,8 @@ export default function MessDetail() {
                             <h4 className="font-black text-base text-gray-900 mt-1">{p.planName}</h4>
                           </div>
                           <div className="text-right">
-                            <span className="text-xl font-black text-orange-600 block">₹{pricing.studentPrice}</span>
-                            <span className="text-[9px] text-gray-400 font-semibold block">₹{pricing.basePrice} mess + ₹{pricing.totalPlatformCharge} pass fee</span>
+                            <span className="text-xl font-black text-orange-600 block">₹{totalPrice}</span>
+                            <span className="text-[9px] text-gray-400 font-semibold block">₹{basePrice} mess + ₹{commission} fee (11.5%)</span>
                           </div>
                         </div>
 
@@ -826,7 +824,7 @@ export default function MessDetail() {
                             {p.totalTokens} Tokens
                           </span>
                           <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
-                            ₹{perMealDisplay} / meal
+                            ₹{Math.ceil(totalPrice / p.totalTokens)} / meal
                           </span>
                         </div>
                       </div>
@@ -905,14 +903,14 @@ export default function MessDetail() {
             <div className="p-4 bg-purple-50/70 rounded-2xl border border-purple-200 text-center space-y-2">
               <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Zero-Waste Pass Total</span>
               <div className="text-3xl font-black text-purple-900 font-mono">
-                ₹{selectedPricing.studentPrice}
+                ₹{selectedPricing.totalPrice}
               </div>
               <p className="text-[11px] text-gray-600 font-bold">
                 {selectedPlanForPayment.planName} • {selectedPlanForPayment.totalTokens} Tokens ({selectedPlanForPayment.frequency})
               </p>
               <div className="pt-2 border-t border-purple-200/60 text-[10px] text-gray-600 flex justify-between">
                 <span>Mess Monthly Rate: <strong>₹{selectedPricing.basePrice}</strong></span>
-                <span>Platform & Gateway Fee (11.5%): <strong>₹{selectedPricing.totalPlatformCharge}</strong></span>
+                <span>Messta Fee (11.5%): <strong>₹{selectedPricing.commission}</strong></span>
               </div>
             </div>
 
@@ -925,7 +923,7 @@ export default function MessDetail() {
                 <img
                   src={
                     paymentConfig.centralQrImageUrl ||
-                    `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=upi%3A%2F%2Fpay%3Fpa%3D${encodeURIComponent(paymentConfig.centralUpiId)}%26pn%3DMessta%2520Escrow%26am%3D${selectedPricing.studentPrice}%26cu%3DINR%26tn%3DMembership_${selectedPlanForPayment.planName.replace(/\s+/g, "_")}`
+                    `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=upi%3A%2F%2Fpay%3Fpa%3D${encodeURIComponent(paymentConfig.centralUpiId)}%26pn%3DMessta%2520Escrow%26am%3D${selectedPricing.totalPrice}%26cu%3DINR%26tn%3DMembership_${selectedPlanForPayment.planName.replace(/\s+/g, "_")}`
                   }
                   alt="Messta Central UPI QR"
                   className="w-44 h-44 rounded-xl border border-gray-200 p-2 bg-white shadow-xs"
@@ -1003,7 +1001,7 @@ export default function MessDetail() {
                 </>
               ) : (
                 <>
-                  <span>✅ I Have Paid ₹{selectedPricing.studentPrice} — Activate Pass</span>
+                  <span>✅ I Have Paid ₹{selectedPricing.totalPrice} — Activate Pass</span>
                 </>
               )}
             </button>

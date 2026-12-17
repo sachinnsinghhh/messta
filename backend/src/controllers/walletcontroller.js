@@ -10,7 +10,7 @@ const DailyEodSettlement = require("../models/DailyEodSettlement");
 const { ADMIN_SECURITY_KEY, checkAdminKey } = require("../config/adminSecurity");
 const {
   calculateMembershipPricing,
-  deriveBasePriceFromGross,
+  deriveMembershipFromTotal,
 } = require("../utils/membershipPricing");
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ const getOrCreateAdminProfile = async () => {
       commissionIfsc: "SBIN0004521",
       commissionUpiId: "sachin.singh@sbi",
       commissionPerPlate: 5.0,
-      commissionMembershipPct: 10.0,
+      commissionMembershipPct: 11.5,
     });
   }
   return profile;
@@ -113,22 +113,20 @@ const getOrCreatePartnerWallet = async (messId, messName = "", bankDetails = nul
 // 1. CREDIT PARTNER WALLET & SPLIT COMMISSION (TRANSACTION ENGINE)
 // ─────────────────────────────────────────────────────────────────────────────
 // Formula:
-// 1. Zero-Waste Membership Pass:
-//    Student pays Base Plan Price + 11.5% (rounded up with Math.ceil)
-//    Messta Commission = 10% of Base Plan Price (rounded up with Math.ceil)
-//    Gateway / Processing Buffer = remaining ~1.5%
-//    Mess Owner Net Income = 100% of original Base Plan Price
+// 1. Zero-Waste Membership Pass: Messta Platform Fee = 11.5% of Base Plan Price (rounded up via Math.ceil)
+//    Student pays (Base + Commission); 100% of Base Mess Plan Price credited to Mess Owner Net Income
 // 2. Advance Per-Plate Meal: Messta Platform Fee = (Plate Price × 0.05) [5%]
 //    Remaining (95%) credited to Mess Owner Net Income
 // ─────────────────────────────────────────────────────────────────────────────
 exports.creditPartnerWallet = async ({
   messId,
   grossAmount,
-  basePrice = null,
   commissionType = "per_plate", // "per_plate" | "membership"
   source = "per_plate_booking",
   tokens = null,
   platePrice = null,
+  baseAmount = null,
+  commissionAmount = null,
   title = "Student Food Payment",
   description = "",
   studentName = "Student Guest",
@@ -141,38 +139,33 @@ exports.creditPartnerWallet = async ({
 
     const isMembership = commissionType === "membership" || source === "membership_pass";
     let commission = 0;
-    let gatewayFee = 0;
-    let netAmount = 0;
     let tokenCount = 0;
 
     if (isMembership) {
-      // Zero-Waste Membership Pass Rule:
-      // Student pays Base + 11.5% (Math.ceil). Messta gets 10% (Math.ceil) commission.
-      // Mess owner gets 100% of their original membership cost as it is.
-      const effectiveBasePrice =
-        basePrice && Number(basePrice) > 0
-          ? Number(basePrice)
-          : deriveBasePriceFromGross(gross);
-      const pricing = calculateMembershipPricing(effectiveBasePrice);
-
-      tokenCount = tokens && Number(tokens) > 0 ? Number(tokens) : Math.max(1, Math.round(effectiveBasePrice / 40));
-      commission = pricing.commissionAmount;
-      netAmount = pricing.ownerPayout > 0 ? Math.min(gross, pricing.ownerPayout) : Math.max(0, gross - commission);
-      gatewayFee = Math.max(0, gross - netAmount - commission);
-
+      // Zero-Waste Membership Pass Rule: 11.5% added on top of mess plan price (rounded up).
+      // Mess owner receives 100% of their registered monthly plan rate as-is.
+      tokenCount = tokens && Number(tokens) > 0 ? Number(tokens) : Math.max(1, Math.round(gross / 40));
+      if (commissionAmount !== null && commissionAmount !== undefined && Number(commissionAmount) >= 0) {
+        commission = Math.ceil(Number(commissionAmount));
+      } else if (baseAmount !== null && baseAmount !== undefined && Number(baseAmount) > 0) {
+        commission = calculateMembershipPricing(baseAmount).commission;
+      } else {
+        commission = deriveMembershipFromTotal(gross).commission;
+      }
       if (!description) {
-        description = `Student bought Zero-Waste Membership Pass (${tokenCount} tokens) for ₹${gross} (Base ₹${netAmount} + 11.5% Pass & Gateway Fee ₹${gross - netAmount}). Messta 10% commission: ₹${commission}. Mess owner income: ₹${netAmount} (100% of mess rate).`;
+        description = `Student bought Zero-Waste Membership Pass (${tokenCount} tokens) for ₹${gross}. Messta platform fee (11.5% rounded up): ₹${commission}. Mess owner income: ₹${gross - commission} (100% of mess rate).`;
       }
     } else {
       // Advance Per-Plate Rule: Messta Platform Commission = 5% (Plate Price × 0.05)
       // Mess Owner Net Payout = 95% (Plate Price × 0.95)
       const effectivePlatePrice = platePrice && Number(platePrice) > 0 ? Number(platePrice) : gross;
       commission = Math.round(effectivePlatePrice * 0.05 * 100) / 100;
-      netAmount = Math.max(0, gross - commission);
       if (!description) {
-        description = `Student paid ₹${gross} for advance meal plate. Messta fee: ₹${commission} (5% platform fee). Credited ₹${netAmount} (95%) to mess income.`;
+        description = `Student paid ₹${gross} for advance meal plate. Messta fee: ₹${commission} (5% platform fee). Credited ₹${gross - commission} (95%) to mess income.`;
       }
     }
+
+    const netAmount = Math.max(0, gross - commission);
 
     // 1. Find or create mess wallet
     const wallet = await getOrCreatePartnerWallet(messId);
@@ -231,7 +224,7 @@ exports.creditPartnerWallet = async ({
         title: title || `${studentName} Payment`,
         description: `Messta Wallet Credit (Order: ${orderId || "N/A"})`,
         grossAmount: gross,
-        gatewayFee: commission + gatewayFee,
+        gatewayFee: commission,
         taxAmount: 0,
         netAmount,
         paymentMode: paymentMethod === "cash" ? "cash" : "upi_qr",

@@ -80,14 +80,14 @@ const adminProfileSchema = new mongoose.Schema(
     },
 
     // ── 3. COMMISSION CONFIGURATION ──
-    // Zero-Waste Membership Pass Rule: +11.5% student markup (10% Messta commission + ~1.5% PG buffer), 100% base rate to mess
+    // Zero-Waste Membership Pass Rule: 11.5% of plan price (rounded up)
     membershipFlatFee: {
       type: Number,
-      default: 0,
+      default: 0, // Deprecated flat fee (replaced by 11.5% commissionMembershipPct)
     },
     membershipTokenRate: {
       type: Number,
-      default: 11.5, // 11.5% added on top of original membership cost for student checkout
+      default: 11.5,
     },
     // Advance Per-Plate Rule: (Plate Price x 0.05) i.e. 5%
     perPlateRatePct: {
@@ -100,7 +100,7 @@ const adminProfileSchema = new mongoose.Schema(
     },
     commissionMembershipPct: {
       type: Number,
-      default: 10.0, // 10% Messta commission on original membership plan cost
+      default: 11.5, // 11.5% added on top of mess plan price (rounded up)
     },
 
     autoEodSettlementEnabled: {
