@@ -653,7 +653,12 @@ exports.publishThali = async (req, res) => {
       sellingPrice: Number(sellingPrice) || 70,
       description: description || defaultDesc,
       imageUrl: imageUrl || "",
-      eligibleTiers: eligibleTiers && eligibleTiers.length > 0 ? eligibleTiers : ["all", "veg", "combo", "lite", "non_veg"],
+      eligibleTiers:
+        allowMembershipRedemption === false
+          ? []
+          : eligibleTiers && eligibleTiers.length > 0
+            ? eligibleTiers
+            : ["all", "veg", "combo", "lite", "non_veg"],
       allowDirectPurchase: allowDirectPurchase !== false,
       allowMembershipRedemption: allowMembershipRedemption !== false,
       benchmarkPlan: benchmarkPlan || "",

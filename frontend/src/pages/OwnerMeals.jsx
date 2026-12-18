@@ -108,8 +108,7 @@ export default function OwnerMeals() {
   const [thaliName, setThaliName] = useState("Daily Veg Thali");
   const [mealCategory, setMealCategory] = useState("Veg"); // "Veg", "Non-Veg", "Special", "Lite", "Egg"
   const [mealSlot, setMealSlot] = useState("both"); // "both", "lunch", "dinner"
-  const [sellingPrice, setSellingPrice] = useState(65);
-  const [eligibleTiers, setEligibleTiers] = useState(["veg", "combo", "all"]);
+  const [eligibleTiers, setEligibleTiers] = useState([]);
 
   const handleCategorySelect = (catKey) => {
     setMealCategory(catKey);
@@ -123,12 +122,13 @@ export default function OwnerMeals() {
       const isEgg = catKey === "Egg";
       const matchingPlans = publishedPlans.filter((p) => {
         const pCat = (p.category || "veg").toLowerCase();
-        if (isNonVeg) return pCat.includes("non_veg") || pCat.includes("combo");
-        if (isEgg) return pCat.includes("non_veg") || pCat.includes("combo");
-        return pCat.includes("veg") || pCat.includes("combo");
+        if (isNonVeg || isEgg) return pCat.includes("non_veg") || pCat.includes("combo") || pCat === "all";
+        return pCat.includes("veg") || pCat.includes("combo") || pCat.includes("lite") || pCat === "all";
       });
-      const matchingKeys = matchingPlans.flatMap((p) => [p._id, p.planName]);
-      setEligibleTiers(matchingKeys.length > 0 ? matchingKeys : ["all"]);
+      const matchingKeys = matchingPlans.flatMap((p) => [p._id, p.planName].filter(Boolean));
+      setEligibleTiers(matchingKeys);
+    } else {
+      setEligibleTiers([]);
     }
   };
 
@@ -220,22 +220,17 @@ export default function OwnerMeals() {
         if (!isCancelled && data.success) {
           const plansList = data.data || [];
           setPublishedPlans(plansList);
-          // If eligibleTiers only has default categories, auto-include matching published veg/combo plans
+          // Auto-select matching published veg/combo plans explicitly (without stale wildcard tags)
           if (plansList.length > 0) {
-            setEligibleTiers((prev) => {
-              const vegAndComboNames = plansList
-                .filter((p) => p.category === "veg" || p.category === "combo")
-                .flatMap((p) => [p._id, p.planName]);
-              return Array.from(new Set([...prev, ...vegAndComboNames]));
-            });
-            // Auto-initialize selling price to lowest per-token rate + 30%
-            const lowestCostPlan = [...plansList].sort(
-              (a, b) => (Number(a.price) / (Number(a.totalTokens) || 60)) - (Number(b.price) / (Number(b.totalTokens) || 60))
-            )[0];
-            if (lowestCostPlan) {
-              const base = Number(lowestCostPlan.price) / (Number(lowestCostPlan.totalTokens) || 60);
-              setSellingPrice(Math.round(base * 1.30));
-            }
+            const matchingKeys = plansList
+              .filter((p) => {
+                const pCat = (p.category || "veg").toLowerCase();
+                return pCat.includes("veg") || pCat.includes("combo") || pCat.includes("lite") || pCat === "all";
+              })
+              .flatMap((p) => [p._id, p.planName].filter(Boolean));
+            setEligibleTiers(matchingKeys);
+          } else {
+            setEligibleTiers([]);
           }
         }
       } catch (err) {
@@ -268,19 +263,12 @@ export default function OwnerMeals() {
       (mealCategory || "").toLowerCase().includes("non_veg");
     const isEgg = (mealCategory || "").toLowerCase().includes("egg");
 
-    // Filter to only those published plans this thali is included in
+    // Filter to only those published plans explicitly selected for this thali
     const includedPlans =
       allowMembershipRedemption !== false && publishedPlans.length > 0
-        ? publishedPlans.filter((p) => {
-            const isExplicit = eligibleTiers.includes(p._id) || eligibleTiers.includes(p.planName);
-            if (isExplicit) return true;
-            const pCat = (p.category || "veg").toLowerCase();
-            if (eligibleTiers.includes("all")) return true;
-            if (pCat.includes("combo") && eligibleTiers.includes("combo")) return true;
-            if (pCat.includes("veg") && (eligibleTiers.includes("veg") || eligibleTiers.includes("lite"))) return true;
-            if (pCat.includes("non_veg") && eligibleTiers.includes("non_veg")) return true;
-            return false;
-          })
+        ? publishedPlans.filter(
+            (p) => eligibleTiers.includes(p._id) || eligibleTiers.includes(p.planName)
+          )
         : [];
 
     let monthlyCost = 3000;
@@ -482,29 +470,19 @@ export default function OwnerMeals() {
         eligibleTiers.filter((t) => t !== plan._id && t !== plan.planName)
       );
     } else {
-      setEligibleTiers([...eligibleTiers, plan._id, plan.planName]);
+      const keysToAdd = [plan._id, plan.planName].filter(Boolean);
+      setEligibleTiers(Array.from(new Set([...eligibleTiers, ...keysToAdd])));
     }
   };
 
   const handleSelectAllPlans = () => {
-    const planKeys = publishedPlans.flatMap((p) => [p._id, p.planName]);
-    setEligibleTiers(Array.from(new Set([...eligibleTiers, ...planKeys])));
+    const planKeys = publishedPlans.flatMap((p) => [p._id, p.planName].filter(Boolean));
+    setEligibleTiers(Array.from(new Set(planKeys)));
   };
 
   const handleClearAllPlans = () => {
-    const planIds = new Set(publishedPlans.map((p) => p._id));
-    const planNames = new Set(publishedPlans.map((p) => p.planName));
-    setEligibleTiers(
-      eligibleTiers.filter((t) => !planIds.has(t) && !planNames.has(t))
-    );
+    setEligibleTiers([]);
   };
-
-  // Automatically sync sellingPrice whenever formula calculation updates
-  useEffect(() => {
-    if (benchmarkDetails.formulaSellingPrice) {
-      setSellingPrice(benchmarkDetails.formulaSellingPrice);
-    }
-  }, [benchmarkDetails.formulaSellingPrice]);
 
   // Publish Thali Live (Fast 3-Step Flow)
   const handlePublishThali = async () => {
@@ -531,7 +509,7 @@ export default function OwnerMeals() {
           sellingPrice: finalPrice,
           description: autoDesc,
           imageUrl: catInfo.image,
-          eligibleTiers: eligibleTiers.length > 0 ? eligibleTiers : ["all", "veg", "combo", "non_veg"],
+          eligibleTiers,
           allowDirectPurchase: true,
           allowMembershipRedemption: eligibleTiers.length > 0,
           benchmarkPlan: benchmarkDetails.planTitle || "Standard Plan",
