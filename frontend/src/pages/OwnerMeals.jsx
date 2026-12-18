@@ -109,7 +109,6 @@ export default function OwnerMeals() {
   const [mealCategory, setMealCategory] = useState("Veg"); // "Veg", "Non-Veg", "Special", "Lite", "Egg"
   const [mealSlot, setMealSlot] = useState("both"); // "both", "lunch", "dinner"
   const [sellingPrice, setSellingPrice] = useState(65);
-  const [description, setDescription] = useState("");
   const [eligibleTiers, setEligibleTiers] = useState(["veg", "combo", "all"]);
 
   const handleCategorySelect = (catKey) => {
@@ -134,8 +133,7 @@ export default function OwnerMeals() {
   };
 
   // Publishing Channels (Direct purchase & Membership Tokens are always enabled for seamless student access)
-  const [allowDirectPurchase, setAllowDirectPurchase] = useState(true);
-  const [allowMembershipRedemption, setAllowMembershipRedemption] = useState(true);
+  const [allowMembershipRedemption] = useState(true);
   const benchmarkPlanId = "auto";
 
   // ── ADVANCE KITCHEN HEADCOUNT & RATION PREP SHEET STATES ──
@@ -347,12 +345,7 @@ export default function OwnerMeals() {
   }, [benchmarkPlanId, publishedPlans, mealCategory, eligibleTiers, allowMembershipRedemption]);
 
   // Local state for optimistic updates
-  const [localBookmarks, setLocalBookmarks] = useState(null);
   const [localActives, setLocalActives] = useState(null);
-
-  const bookmarkedMeals = useMemo(() => {
-    return localBookmarks ?? (activeMess?.bookmarkedThalis || []);
-  }, [localBookmarks, activeMess]);
 
   const activePublishedMeals = useMemo(() => {
     return localActives ?? (activeMess?.activeThalis || []);
@@ -584,75 +577,6 @@ export default function OwnerMeals() {
       }
     } catch {
       setFeedback({ text: "Network error removing thali.", type: "error" });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Save Bookmarked Template
-  const handleBookmarkTemplate = async () => {
-    if (!activeMessId) return;
-    setLoading(true);
-
-    const newTemplate = {
-      name: thaliName,
-      category: mealCategory,
-      mealSlot,
-      description,
-      suggestedPrice: sellingPrice,
-      allowDirectPurchase,
-      allowMembershipRedemption,
-      benchmarkPlan: benchmarkDetails.planTitle,
-      items: [],
-      miscellaneousCost: 0,
-      totalCostPrice: Math.round(benchmarkDetails.baseCostPerToken),
-    };
-
-    const updated = [newTemplate, ...bookmarkedMeals];
-    setLocalBookmarks(updated);
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/mess/${activeMessId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookmarkedThalis: updated }),
-      });
-      if (res.ok) {
-        setFeedback({ text: `Recipe "${thaliName}" saved to reusable bookmarks! ⭐`, type: "success" });
-        refreshMesses();
-      }
-    } catch {
-      setFeedback({ text: "Error saving template bookmark.", type: "error" });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Remove Bookmarked Recipe
-  const handleDeleteBookmark = async (bookmarkIndex) => {
-    if (!activeMessId) return;
-    const bookmarkToDelete = bookmarkedMeals[bookmarkIndex];
-    const updated = bookmarkedMeals.filter((_, idx) => idx !== bookmarkIndex);
-    setLocalBookmarks(updated);
-    setLoading(true);
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/mess/${activeMessId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookmarkedThalis: updated }),
-      });
-      if (res.ok) {
-        setFeedback({
-          text: `Recipe "${bookmarkToDelete?.name || "Thali"}" removed from bookmarks. 🗑️`,
-          type: "success",
-        });
-        refreshMesses();
-      } else {
-        setFeedback({ text: "Failed to remove recipe bookmark.", type: "error" });
-      }
-    } catch {
-      setFeedback({ text: "Error removing recipe bookmark.", type: "error" });
     } finally {
       setLoading(false);
     }
@@ -1363,7 +1287,7 @@ export default function OwnerMeals() {
 
           </div>
 
-          {/* RIGHT COLUMN: PUBLISHED TODAY'S THALIS & BOOKMARKED RECIPES */}
+          {/* RIGHT COLUMN: LIVE PUBLISHED THALIS */}
           <div className="lg:col-span-5 space-y-6">
             
             {/* Live Published Thalis */}
@@ -1441,67 +1365,6 @@ export default function OwnerMeals() {
                           className="text-[10px] font-black uppercase text-red-600 hover:text-red-700 transition cursor-pointer"
                         >
                           Remove Thali ✕
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Bookmarked Meal Recipes */}
-            <div className="bg-white p-6 rounded-3xl border border-gray-200/80 shadow-xs space-y-4">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h3 className="text-sm font-extrabold text-gray-900 uppercase tracking-wide">
-                    Saved Recipes ({bookmarkedMeals.length})
-                  </h3>
-                  <p className="text-xs text-gray-500">Quickly load pre-configured thalis.</p>
-                </div>
-              </div>
-
-              <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
-                {bookmarkedMeals.length === 0 ? (
-                  <p className="text-xs text-gray-400 py-6 text-center">No recipes saved yet.</p>
-                ) : (
-                  bookmarkedMeals.map((tmpl, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 bg-gray-50 hover:bg-orange-50/40 rounded-xl border border-gray-200 hover:border-orange-200 transition-colors flex items-center justify-between text-xs gap-3 group"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <span className="font-extrabold text-gray-900 block truncate">{tmpl.name}</span>
-                        <span className="text-[10px] text-gray-400">
-                          {tmpl.category} • ₹{tmpl.suggestedPrice}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setThaliName(tmpl.name);
-                            setMealCategory(tmpl.category || "Veg");
-                            setMealSlot(tmpl.mealSlot || "both");
-                            setDescription(tmpl.description || (tmpl.items?.map((i) => i.name).join(", ")) || "");
-                            setSellingPrice(tmpl.suggestedPrice || 65);
-                            setAllowDirectPurchase(tmpl.allowDirectPurchase !== false);
-                            setAllowMembershipRedemption(tmpl.allowMembershipRedemption !== false);
-                            setFeedback({ text: `Recipe "${tmpl.name}" loaded into builder! ⭐`, type: "success" });
-                          }}
-                          className="px-2.5 py-1 bg-white border border-gray-300 hover:bg-gray-100 text-gray-800 text-[10px] font-bold uppercase rounded-lg transition cursor-pointer shadow-2xs"
-                          title="Load this recipe into builder"
-                        >
-                          Load ✏️
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteBookmark(idx)}
-                          disabled={loading}
-                          className="w-7 h-7 flex items-center justify-center bg-white border border-gray-200 hover:border-red-300 hover:bg-red-50 text-gray-400 hover:text-red-600 rounded-lg text-xs font-bold transition cursor-pointer shadow-2xs"
-                          title={`Delete "${tmpl.name}" from bookmarks`}
-                          aria-label={`Delete "${tmpl.name}" bookmark`}
-                        >
-                          ✕
                         </button>
                       </div>
                     </div>
