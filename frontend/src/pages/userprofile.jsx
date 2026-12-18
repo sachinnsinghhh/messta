@@ -318,7 +318,7 @@ export default function UserProfile() {
                           }
                           className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 active:scale-98 text-white text-xs font-bold rounded-xl transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          <span>Show Live Signed QR</span>
+                          <span>Show Meal QR</span>
                         </button>
                       </div>
 

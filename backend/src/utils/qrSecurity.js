@@ -25,7 +25,7 @@ function getCurrentTimeStep(nowMs = Date.now()) {
   return Math.floor(nowMs / (QR_STEP_SECONDS * 1000));
 }
 
-function buildCanonicalString({ token, tokenType, messId, userId, mealType, bookingDate, step }) {
+function buildV2CanonicalString({ token, tokenType, messId, userId, mealType, bookingDate, step }) {
   return [
     "v2",
     String(token || "").toUpperCase().trim(),
@@ -38,19 +38,30 @@ function buildCanonicalString({ token, tokenType, messId, userId, mealType, book
   ].join("|");
 }
 
+function buildV3CanonicalString({ token, tokenType, messId, userId, mealType, bookingDate }) {
+  return [
+    "v3",
+    String(token || "").toUpperCase().trim(),
+    String(tokenType || "per_plate").toLowerCase().trim(),
+    String(messId || "").trim(),
+    String(userId || "").trim(),
+    String(mealType || "").toLowerCase().trim(),
+    String(bookingDate || "").trim(),
+  ].join("|");
+}
+
 /**
- * Generates a short-lived HMAC-SHA256 signed QR payload for counter scanning.
+ * Generates an HMAC-SHA256 signed QR payload bound to a single meal slot & mess (single-use in DB).
+ * Does NOT expire every 60s so a sick student can share their one-time QR with a friend for parcel pickup.
  */
 function signQrPayload({ token, tokenType, messId, userId, mealType, bookingDate, timeSlot }) {
-  const step = getCurrentTimeStep();
-  const canonical = buildCanonicalString({
+  const canonical = buildV3CanonicalString({
     token,
     tokenType,
     messId,
     userId,
     mealType,
     bookingDate,
-    step,
   });
 
   const sig = crypto
@@ -60,7 +71,7 @@ function signQrPayload({ token, tokenType, messId, userId, mealType, bookingDate
     .slice(0, 24);
 
   return {
-    v: 2,
+    v: 3,
     tokenType: String(tokenType || "per_plate"),
     token: String(token || "").toUpperCase().trim(),
     messId: String(messId || ""),
@@ -68,54 +79,63 @@ function signQrPayload({ token, tokenType, messId, userId, mealType, bookingDate
     mealType: String(mealType || ""),
     bookingDate: String(bookingDate || ""),
     timeSlot: String(timeSlot || ""),
-    step,
     sig,
-    validForSeconds: QR_STEP_SECONDS,
   };
 }
 
 /**
- * Verifies a v2 signed QR payload against current & recent 60s time steps.
+ * Verifies cryptographic HMAC-SHA256 signature on signed QR payloads (v3 slot-bound single-use, or legacy v2).
  */
 function verifyQrSignature(payloadObj) {
   if (!payloadObj || typeof payloadObj !== "object") {
     return { valid: false, reasonCode: "invalid_format", message: "Invalid QR payload format." };
   }
 
-  if (Number(payloadObj.v) !== 2 || !payloadObj.sig || payloadObj.step === undefined) {
+  const version = Number(payloadObj.v);
+  if ((version !== 3 && version !== 2) || !payloadObj.sig) {
     return {
       valid: false,
       reasonCode: "unsigned_qr",
-      message: "Legacy or unsigned QR detected. Please ask the student to refresh and show their live Messta QR.",
+      message: "Legacy or unsigned QR detected. Please ask the student to open their Messta meal QR.",
     };
   }
 
-  const submittedStep = Number(payloadObj.step);
-  if (!Number.isFinite(submittedStep)) {
-    return { valid: false, reasonCode: "invalid_step", message: "Malformed QR timestamp." };
+  let canonical = "";
+  if (version === 2) {
+    if (payloadObj.step === undefined) {
+      return { valid: false, reasonCode: "invalid_step", message: "Malformed QR timestamp." };
+    }
+    const submittedStep = Number(payloadObj.step);
+    if (!Number.isFinite(submittedStep)) {
+      return { valid: false, reasonCode: "invalid_step", message: "Malformed QR timestamp." };
+    }
+    const stepDelta = getCurrentTimeStep() - submittedStep;
+    if (stepDelta < -1 || stepDelta > ALLOWED_STEP_DRIFT) {
+      return {
+        valid: false,
+        reasonCode: "expired_qr",
+        message: "Old rolling QR expired. Please show the current meal QR.",
+      };
+    }
+    canonical = buildV2CanonicalString({
+      token: payloadObj.token || payloadObj.passCode || payloadObj.tokenCode,
+      tokenType: payloadObj.tokenType,
+      messId: payloadObj.messId,
+      userId: payloadObj.userId,
+      mealType: payloadObj.mealType,
+      bookingDate: payloadObj.bookingDate,
+      step: submittedStep,
+    });
+  } else {
+    canonical = buildV3CanonicalString({
+      token: payloadObj.token || payloadObj.passCode || payloadObj.tokenCode,
+      tokenType: payloadObj.tokenType,
+      messId: payloadObj.messId,
+      userId: payloadObj.userId,
+      mealType: payloadObj.mealType,
+      bookingDate: payloadObj.bookingDate,
+    });
   }
-
-  const currentStep = getCurrentTimeStep();
-  const stepDelta = currentStep - submittedStep;
-
-  // Reject future steps (>1 step ahead for minor clock skew) or expired screenshots (>2 min old)
-  if (stepDelta < -1 || stepDelta > ALLOWED_STEP_DRIFT) {
-    return {
-      valid: false,
-      reasonCode: "expired_qr",
-      message: "QR screenshot expired! Ask the student to open their live Messta app to generate a fresh QR.",
-    };
-  }
-
-  const canonical = buildCanonicalString({
-    token: payloadObj.token || payloadObj.passCode || payloadObj.tokenCode,
-    tokenType: payloadObj.tokenType,
-    messId: payloadObj.messId,
-    userId: payloadObj.userId,
-    mealType: payloadObj.mealType,
-    bookingDate: payloadObj.bookingDate,
-    step: submittedStep,
-  });
 
   const expectedSig = crypto
     .createHmac("sha256", getQrSigningSecret())

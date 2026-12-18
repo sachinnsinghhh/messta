@@ -1371,7 +1371,7 @@ export default function OwnerDashboard() {
                   </button>
                 </div>
                 <p className="text-[11px] text-stone-500 text-center font-normal">
-                  Point camera at student&rsquo;s live signed QR code. Scans automatically.
+                  Point camera at student&rsquo;s (or friend&rsquo;s parcel) QR code. Scans automatically.
                 </p>
               </div>
             ) : (

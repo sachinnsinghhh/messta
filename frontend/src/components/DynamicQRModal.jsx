@@ -1,13 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { API_BASE_URL } from "../config/api";
-
-const QR_REFRESH_SECONDS = 60;
+import { shareTicketToWhatsApp, downloadOfflineTicketImage } from "../utils/ticketDownloader";
 
 /**
- * DynamicQRModal: Cryptographically Signed Live QR Display for:
- * 1. Membership Plan Pass (Declining token balance & advance slot redemption)
- * 2. Per-Plate Meal Booking (Single-use date & meal-slot ticket)
+ * DynamicQRModal: Single-Use Cryptographically Signed Meal QR Modal
+ * - Valid ONCE only for its booked mess, date, and meal time slot
+ * - Shareable with a friend for parcel pickup (auto-invalidates immediately after 1st scan)
  */
 export default function DynamicQRModal({
   isOpen,
@@ -15,15 +14,11 @@ export default function DynamicQRModal({
   type = "membership", // "membership" | "per_plate"
   data = {},
 }) {
-  const [secondsRemaining, setSecondsRemaining] = useState(QR_REFRESH_SECONDS);
   const [copied, setCopied] = useState(false);
   const [signedPayload, setSignedPayload] = useState(null);
   const [qrMeta, setQrMeta] = useState(null);
   const [signingLoading, setSigningLoading] = useState(false);
   const [signingError, setSigningError] = useState("");
-  const [liveClock, setLiveClock] = useState(() =>
-    new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })
-  );
 
   const isMembership = type === "membership";
   const displayToken = data?.token || data?.tokenCode || data?.passCode || "";
@@ -53,9 +48,8 @@ export default function DynamicQRModal({
       if (res.ok && json.success && json.payload) {
         setSignedPayload(json.payload);
         setQrMeta(json.meta || null);
-        setSecondsRemaining(json.payload.validForSeconds || QR_REFRESH_SECONDS);
       } else {
-        setSigningError(json.message || "Could not generate live signed QR.");
+        setSigningError(json.message || "Could not fetch signed QR.");
       }
     } catch {
       setSigningError("Offline mode: Show Pickup Token Code below at counter.");
@@ -64,64 +58,31 @@ export default function DynamicQRModal({
     }
   }, [isOpen, displayToken, passCodeVal, orderIdVal, subscriptionIdVal, userIdVal]);
 
-  // Fetch initial signed QR when modal opens
   useEffect(() => {
     if (!isOpen) {
       setSignedPayload(null);
       setQrMeta(null);
       setSigningError("");
-      setSecondsRemaining(QR_REFRESH_SECONDS);
       return;
     }
     fetchSignedQr();
   }, [isOpen, fetchSignedQr]);
 
-  // 1-second live anti-screenshot ticker + auto-rotation every 60s
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const interval = setInterval(() => {
-      setLiveClock(
-        new Date().toLocaleTimeString("en-IN", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: true,
-        })
-      );
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          fetchSignedQr();
-          return QR_REFRESH_SECONDS;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [isOpen, fetchSignedQr]);
-
   if (!isOpen || !data) return null;
 
-  const qrString = signedPayload
-    ? JSON.stringify(signedPayload)
-    : JSON.stringify({
-        tokenType: isMembership ? "membership" : "per_plate",
-        token: displayToken,
-        messId: data.messId || "",
-      });
+  const qrString = signedPayload ? JSON.stringify(signedPayload) : String(displayToken || "");
 
-  const effectiveThaliName = qrMeta?.thaliName || data.thaliName || (isMembership ? data.planName : "Standard Daily Thali");
+  const effectiveThaliName =
+    qrMeta?.thaliName || data.thaliName || (isMembership ? data.planName : "Standard Daily Thali");
   const effectiveCategory = qrMeta?.thaliCategory || data.thaliCategory || data.category || "Veg";
   const effectiveWindow = qrMeta?.validWindowLabel || data.timeSlot || "Active Meal Hours";
-  const effectiveDate = qrMeta?.bookingDate || data.bookingDate || data.date || new Date().toISOString().split("T")[0];
+  const effectiveDate =
+    qrMeta?.bookingDate || data.bookingDate || data.date || new Date().toISOString().split("T")[0];
   const inWindow = qrMeta ? qrMeta.isCurrentlyInWindow : true;
 
   const catLower = String(effectiveCategory).toLowerCase();
   const isNonVeg = catLower.includes("non-veg") || catLower.includes("non_veg");
   const isEgg = catLower.includes("egg");
-
-  const timeFormatted = `0:${String(secondsRemaining).padStart(2, "0")}`;
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(displayToken);
@@ -141,7 +102,7 @@ export default function DynamicQRModal({
           <div className="min-w-0 pr-2">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600">
-                {isMembership ? "Live Signed Pass" : "Live Signed Meal Ticket"}
+                {isMembership ? "One-Time Pass QR" : "One-Time Meal QR"}
               </span>
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -191,12 +152,12 @@ export default function DynamicQRModal({
                 {effectiveDate} • {effectiveWindow}
               </span>
             </div>
-            <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-white/80 rounded border border-current/15 shrink-0">
-              {liveClock}
+            <span className="text-[10px] font-bold px-2 py-0.5 bg-white/80 rounded border border-current/15 shrink-0">
+              1-Use Only
             </span>
           </div>
 
-          {/* Dynamic Signed QR Canvas */}
+          {/* Signed Single-Use QR Canvas */}
           <div
             className={`p-4 bg-white rounded-2xl border-2 shadow-sm relative transition-colors ${
               signedPayload ? "border-emerald-400" : "border-gray-200"
@@ -205,7 +166,7 @@ export default function DynamicQRModal({
             {signingLoading && !signedPayload ? (
               <div className="w-[180px] h-[180px] flex flex-col items-center justify-center gap-2 text-xs text-gray-400">
                 <div className="w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-                <span>Signing Live QR...</span>
+                <span>Generating QR...</span>
               </div>
             ) : (
               <QRCodeSVG
@@ -217,15 +178,12 @@ export default function DynamicQRModal({
               />
             )}
 
-            {/* Live Cryptographic Freshness Bar */}
             <div className="mt-3 pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] gap-3">
               <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                {signedPayload ? "HMAC Signed" : "Offline Code"}
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                {signedPayload ? "Verified Single-Use" : "Offline Code"}
               </span>
-              <span className="text-gray-500 font-mono font-semibold">
-                Rotates in {timeFormatted}
-              </span>
+              <span className="text-gray-500 font-semibold">Valid 1 Scan</span>
             </div>
           </div>
 
@@ -235,10 +193,10 @@ export default function DynamicQRModal({
             </p>
           )}
 
-          {/* Large Token Code Display (Fallback for Low Network) */}
+          {/* Large Token Code Display */}
           <div className="w-full text-center space-y-1">
             <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider block">
-              Counter Pickup Code (Offline Backup)
+              Counter Pickup Token Code
             </span>
             <div className="flex items-center justify-center gap-2">
               <span className="font-mono text-2xl font-extrabold text-gray-900 tracking-wider bg-orange-50/70 px-4 py-1.5 rounded-xl border border-orange-200">
@@ -275,8 +233,48 @@ export default function DynamicQRModal({
               )}
             </div>
             <p className="text-[10px] text-gray-500 pt-1 border-t border-gray-200/70">
-              🔒 Anti-fraud protection: Screenshots expire every 60s &amp; work only at your booked mess and meal slot.
+              🔒 Valid once at this mess during your meal slot. Sending to a friend for parcel? They can scan once &amp; collect!
             </p>
+          </div>
+
+          {/* Share / Save for Friend Parcel Pickup */}
+          <div className="w-full flex items-center justify-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() =>
+                shareTicketToWhatsApp({
+                  messName: data.messName || qrMeta?.messName,
+                  thaliName: effectiveThaliName,
+                  mealType: data.mealType,
+                  timeSlot: effectiveWindow,
+                  bookingDate: effectiveDate,
+                  token: displayToken,
+                  amount: data.amount,
+                })
+              }
+              className="flex-1 py-2 px-3 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+            >
+              <span>Share to Friend</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                downloadOfflineTicketImage({
+                  messName: data.messName || qrMeta?.messName,
+                  thaliName: effectiveThaliName,
+                  mealType: data.mealType,
+                  timeSlot: effectiveWindow,
+                  bookingDate: effectiveDate,
+                  token: displayToken,
+                  amount: data.amount,
+                  qrData: qrString,
+                })
+              }
+              className="flex-1 py-2 px-3 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-xs"
+            >
+              <span>Save Ticket QR</span>
+            </button>
           </div>
         </div>
 
@@ -286,10 +284,10 @@ export default function DynamicQRModal({
             type="button"
             onClick={fetchSignedQr}
             disabled={signingLoading}
-            className="text-xs text-orange-600 hover:text-orange-700 font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+            className="text-xs text-gray-500 hover:text-orange-600 font-semibold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
           >
             <span>🔄</span>
-            <span>{signingLoading ? "Refreshing..." : "Refresh Live QR"}</span>
+            <span>{signingLoading ? "Refreshing..." : "Refresh"}</span>
           </button>
 
           <button

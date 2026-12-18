@@ -35,6 +35,7 @@ export const downloadOfflineTicketImage = async ({
   bookingDate,
   token,
   amount,
+  qrData,
 }) => {
   const canvas = document.createElement("canvas");
   canvas.width = 640;
@@ -111,7 +112,7 @@ export const downloadOfflineTicketImage = async ({
   ctx.fill();
 
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
-    JSON.stringify({ token, messName, mealType, bookingDate, verified: true })
+    qrData || String(token || "")
   )}`;
 
   const qrImg = new Image();
