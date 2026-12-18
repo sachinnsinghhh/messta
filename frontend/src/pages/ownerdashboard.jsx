@@ -64,6 +64,11 @@ export default function OwnerDashboard() {
   const [scanSuccess, setScanSuccess] = useState("");
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState("");
+  const [expressAutoServe, setExpressAutoServe] = useState(false);
+  const [overrideCandidate, setOverrideCandidate] = useState(null);
+  const [lastRedeemedBanner, setLastRedeemedBanner] = useState(null);
+  const [scanAuditLogs, setScanAuditLogs] = useState([]);
+  const [showAuditLog, setShowAuditLog] = useState(false);
 
   const html5QrScannerRef = useRef(null);
   const lastProcessedScanRef = useRef({ text: "", time: 0 });
@@ -237,6 +242,30 @@ export default function OwnerDashboard() {
   }, [activeMessId]);
 
   const reloadOrders = () => setOrdersReloadKey((k) => k + 1);
+
+  // Fetch recent 7-Gate QR scan audit logs for active outlet
+  useEffect(() => {
+    let ignore = false;
+    async function fetchScanAudit() {
+      if (!activeMessId) {
+        setScanAuditLogs([]);
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/orders/scan-audit/${activeMessId}`);
+        const json = await res.json();
+        if (!ignore && res.ok && json.success) {
+          setScanAuditLogs(json.data || []);
+        }
+      } catch {
+        // Non-blocking
+      }
+    }
+    fetchScanAudit();
+    return () => {
+      ignore = true;
+    };
+  }, [activeMessId, ordersReloadKey]);
 
   // Approve Pending UPI Payment
   const handleApproveUpi = async (orderId) => {
@@ -542,12 +571,18 @@ export default function OwnerDashboard() {
     }
   };
 
-  // Unified Scanner Engine: verifies dynamic QR payloads (Membership / Per-Plate) or manual codes
-  const processScannedPayload = async (rawPayload) => {
+  // Unified 7-Gate Scanner Engine: verifies signed QR payloads (Membership / Per-Plate) or manual codes
+  const processScannedPayload = async (rawPayload, { source = "qr_camera", allowSlotOverride = false } = {}) => {
     if (!rawPayload) return;
+    if (!activeMessId) {
+      setScanError("Please select an active mess outlet first.");
+      return;
+    }
+
     setScanLoading(true);
     setScanError("");
     setScanSuccess("");
+    setOverrideCandidate(null);
 
     try {
       const activeOp = messStaff.find((s) => (s._id || s.id) === selectedStaffId);
@@ -556,7 +591,13 @@ export default function OwnerDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           qrPayload: rawPayload,
-          autoRedeem: false,
+          scannerMessId: activeMessId,
+          ownerEmail: currentUser?.email || "",
+          ownerUid: currentUser?.uid || "",
+          isSuperAdmin,
+          autoRedeem: expressAutoServe,
+          allowSlotOverride,
+          source,
           staffId: activeOp?._id || activeOp?.id || null,
           staffName: activeOp?.name || "Counter Desk",
           shift: activeOp?.shiftTiming || activeOp?.shift || "General Shift",
@@ -569,17 +610,30 @@ export default function OwnerDashboard() {
         playScannerBeep(true);
         if (data.redeemed) {
           setScanSuccess(data.message || "Meal marked as served! 🍽️");
+          setLastRedeemedBanner(data.data || null);
+          setTimeout(() => setLastRedeemedBanner(null), 4500);
           setScannedResult(null);
           setTokenInput("");
           reloadOrders();
         } else {
           setScannedResult(data);
           setScanSuccess("");
+          reloadOrders();
         }
       } else {
         playScannerBeep(false);
         setScanError(data.message || "Token verification failed. Code not found or already redeemed.");
         setScannedResult(null);
+        if (data.canOverrideSlot && data.data) {
+          setOverrideCandidate({
+            payload: rawPayload,
+            source,
+            data: data.data,
+            message: data.message,
+            validWindowLabel: data.validWindowLabel,
+          });
+        }
+        reloadOrders();
       }
     } catch {
       playScannerBeep(false);
@@ -623,7 +677,7 @@ export default function OwnerDashboard() {
             return;
           }
           lastProcessedScanRef.current = { text: decodedText, time: now };
-          processScannedPayloadRef.current?.(decodedText);
+          processScannedPayloadRef.current?.(decodedText, { source: "qr_camera" });
         },
         () => {
           // Frame without QR - regular occurrence, ignore
@@ -653,16 +707,21 @@ export default function OwnerDashboard() {
     };
   }, [isCameraActive]);
 
-  // Handle Counter Token Verification (Dual algorithm: checks orders + student membership slots)
+  // Handle Counter Token Verification (Manual Fallback Code at Counter)
   const handleVerifyToken = async (e) => {
     if (e?.preventDefault) e.preventDefault();
     if (!tokenInput.trim()) return;
-    await processScannedPayload(tokenInput.trim());
+    await processScannedPayload(tokenInput.trim(), { source: "manual_code" });
   };
 
-  // Handle Counter "Mark as Served" / Redeem Action
-  const handleRedeemToken = async (tokenCode) => {
+  // Handle Counter "Mark as Served" / Atomic Redeem Action
+  const handleRedeemToken = async (tokenCode, allowSlotOverride = false) => {
     if (!tokenCode) return;
+    if (!activeMessId) {
+      setScanError("Please select an active mess outlet first.");
+      return;
+    }
+
     setScanLoading(true);
     setScanError("");
     setScanSuccess("");
@@ -673,6 +732,12 @@ export default function OwnerDashboard() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          scannerMessId: activeMessId,
+          ownerEmail: currentUser?.email || "",
+          ownerUid: currentUser?.uid || "",
+          isSuperAdmin,
+          allowSlotOverride,
+          source: scannedResult?.data?.source || "manual_code",
           staffId: activeOp?._id || activeOp?.id || null,
           staffName: activeOp?.name || "Counter Desk",
           shift: activeOp?.shiftTiming || activeOp?.shift || "General Shift",
@@ -682,13 +747,26 @@ export default function OwnerDashboard() {
 
       if (res.ok && data.success) {
         playScannerBeep(true);
-        setScanSuccess(`Meal marked as served! ${data.message || ""}`);
+        setScanSuccess(data.message || "Meal marked as served!");
+        setLastRedeemedBanner(data.data || null);
+        setTimeout(() => setLastRedeemedBanner(null), 4500);
         setScannedResult(null);
+        setOverrideCandidate(null);
         setTokenInput("");
         reloadOrders();
       } else {
         playScannerBeep(false);
         setScanError(data.message || "Failed to mark meal as served.");
+        if (data.canOverrideSlot && data.data) {
+          setOverrideCandidate({
+            payload: tokenCode,
+            source: "manual_code",
+            data: data.data,
+            message: data.message,
+            validWindowLabel: data.validWindowLabel,
+          });
+        }
+        reloadOrders();
       }
     } catch {
       playScannerBeep(false);
@@ -1250,8 +1328,33 @@ export default function OwnerDashboard() {
                 </div>
               </div>
               <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                Live Ready
+                7-Gate Protected
               </span>
+            </div>
+
+            {/* Express Auto-Serve Toggle (Confirm vs Rush-Hour 1-Scan Mode) */}
+            <div className="flex items-center justify-between gap-3 px-3 py-2 bg-stone-50 rounded-xl border border-stone-200/80 text-xs">
+              <div className="min-w-0">
+                <span className="font-bold text-stone-800 block">
+                  {expressAutoServe ? "⚡ Express Auto-Serve ON" : "🛡️ Confirm-First Mode"}
+                </span>
+                <span className="text-[10px] text-stone-500 block">
+                  {expressAutoServe
+                    ? "Valid QR immediately deducts & serves on scan."
+                    : "Preview thali first, then tap Mark Served."}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpressAutoServe((v) => !v)}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer shrink-0 ${
+                  expressAutoServe
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "bg-white border border-stone-300 text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                {expressAutoServe ? "Switch to Confirm" : "Enable Rush Mode"}
+              </button>
             </div>
 
             {/* Camera Viewport or Open Camera CTA */}
@@ -1268,7 +1371,7 @@ export default function OwnerDashboard() {
                   </button>
                 </div>
                 <p className="text-[11px] text-stone-500 text-center font-normal">
-                  Point camera at student&rsquo;s QR code. Scans automatically.
+                  Point camera at student&rsquo;s live signed QR code. Scans automatically.
                 </p>
               </div>
             ) : (
@@ -1278,7 +1381,7 @@ export default function OwnerDashboard() {
                   setCameraError("");
                   setIsCameraActive(true);
                 }}
-                className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white font-medium text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-2"
+                className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white font-medium text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -1295,10 +1398,10 @@ export default function OwnerDashboard() {
               </div>
             )}
 
-            {/* Verification Form (Barcode Gun / Manual Token Code Fallback) */}
+            {/* Verification Form (Offline Fallback Token Code Entry) */}
             <form onSubmit={handleVerifyToken} className="space-y-1.5">
               <span className="text-xs font-medium text-stone-500 block">
-                Or enter token manually:
+                Offline counter fallback (enter Pickup Code):
               </span>
               <div className="flex gap-2">
                 <input
@@ -1312,163 +1415,286 @@ export default function OwnerDashboard() {
                 <button
                   type="submit"
                   disabled={scanLoading}
-                  className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs rounded-lg transition disabled:opacity-50"
+                  className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs rounded-lg transition disabled:opacity-50 cursor-pointer"
                 >
                   {scanLoading ? "Verifying..." : "Verify"}
                 </button>
               </div>
             </form>
 
-            {/* Scanner Feedback Messages */}
+            {/* Loud Express Served Banner (Auto-clears after 4.5s) */}
+            {lastRedeemedBanner && (() => {
+              const cat = String(lastRedeemedBanner.thaliCategory || "Veg").toLowerCase();
+              const isNonVeg = cat.includes("non-veg") || cat.includes("non_veg");
+              const isEgg = cat.includes("egg");
+              return (
+                <div
+                  className={`p-4 rounded-2xl border-2 shadow-md space-y-1 animate-in zoom-in-95 duration-200 ${
+                    isNonVeg
+                      ? "bg-rose-600 border-rose-700 text-white"
+                      : isEgg
+                        ? "bg-amber-500 border-amber-600 text-stone-950"
+                        : "bg-emerald-600 border-emerald-700 text-white"
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider opacity-95">
+                    <span>{isNonVeg ? "🔴 NON-VEG SERVE" : isEgg ? "🥚 EGG SERVE" : "🟢 PURE VEG SERVE"}</span>
+                    <span>✓ REDEEMED</span>
+                  </div>
+                  <p className="text-lg font-black leading-tight">
+                    1 × {lastRedeemedBanner.thaliName || "Standard Thali"}
+                  </p>
+                  <p className="text-xs font-semibold opacity-95">
+                    {lastRedeemedBanner.customerName}
+                    {lastRedeemedBanner.phoneLast4 ? ` (•••${lastRedeemedBanner.phoneLast4})` : ""} • {lastRedeemedBanner.token}
+                  </p>
+                </div>
+              );
+            })()}
+
+            {/* Scanner Blocked / Fraud Alerts + Optional Owner Slot Override */}
             {scanError && (
-              <div className="p-3 bg-red-50 text-red-700 text-xs rounded-2xl border border-red-200 flex items-center gap-2">
-                <span>⚠️</span>
-                <span>{scanError}</span>
+              <div className="p-3.5 bg-red-50 text-red-800 text-xs rounded-2xl border-2 border-red-300 space-y-2.5">
+                <div className="flex items-start gap-2 font-bold">
+                  <span className="text-base leading-none">🚫</span>
+                  <span>{scanError}</span>
+                </div>
+                {overrideCandidate && (
+                  <div className="p-2.5 bg-white rounded-xl border border-red-200 space-y-2 text-stone-800">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold">
+                        1 × {overrideCandidate.data?.thaliName} ({overrideCandidate.data?.thaliCategory})
+                      </span>
+                      <span className="text-stone-500">
+                        {overrideCandidate.data?.customerName}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={scanLoading}
+                      onClick={() =>
+                        processScannedPayload(overrideCandidate.payload, {
+                          source: overrideCandidate.source,
+                          allowSlotOverride: true,
+                        })
+                      }
+                      className="w-full py-2 bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-[11px] uppercase rounded-lg transition cursor-pointer"
+                    >
+                      Owner Override: Allow Late / Off-Slot Serve
+                    </button>
+                  </div>
+                )}
               </div>
             )}
-            {scanSuccess && (
+            {scanSuccess && !lastRedeemedBanner && (
               <div className="p-3 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-2xl border border-emerald-200 flex items-center gap-2 animate-in fade-in duration-200">
                 <span>✅</span>
                 <span>{scanSuccess}</span>
               </div>
             )}
 
-            {/* Scanned Verification Result Card */}
-            {scannedResult?.data && (
-              <div className="p-5 bg-gradient-to-br from-orange-50/70 to-amber-50/40 border border-orange-200/80 rounded-2xl space-y-4 animate-in fade-in duration-200">
-                
-                {/* Header Badge: Membership vs Per-Plate */}
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-base font-bold text-stone-900">
-                      {scannedResult.data.token}
-                    </span>
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-stone-100 border border-stone-200 text-stone-700">
-                      {scannedResult.tokenType === "membership" || scannedResult.type === "subscription"
-                        ? "Membership Pass"
-                        : "Meal Ticket"}
-                    </span>
-                  </div>
-
-                  <span
-                    className={`text-[10px] font-medium px-2.5 py-0.5 rounded-full border ${
-                      scannedResult.data.tokenStatus === "active" ||
-                      scannedResult.data.tokenStatus === "pending" ||
-                      scannedResult.data.tokenStatus === "paid"
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-stone-100 text-stone-600 border-stone-200"
+            {/* Scanned Verification Result Card (1-Second Kitchen View) */}
+            {scannedResult?.data && (() => {
+              const cat = String(scannedResult.data.thaliCategory || "Veg").toLowerCase();
+              const isNonVeg = cat.includes("non-veg") || cat.includes("non_veg");
+              const isEgg = cat.includes("egg");
+              return (
+                <div className="overflow-hidden bg-white border-2 border-stone-200 rounded-2xl shadow-sm animate-in fade-in duration-200">
+                  {/* Top Color-Coded Dietary Strip */}
+                  <div
+                    className={`px-4 py-2.5 flex items-center justify-between text-xs font-black uppercase tracking-wider ${
+                      isNonVeg
+                        ? "bg-rose-600 text-white"
+                        : isEgg
+                          ? "bg-amber-400 text-stone-950"
+                          : "bg-emerald-600 text-white"
                     }`}
                   >
-                    {scannedResult.data.tokenStatus}
-                  </span>
-                </div>
-
-                {/* Customer & Booking Details */}
-                <div className="flex items-center gap-3 p-3 bg-white/90 rounded-xl border border-stone-200 shadow-2xs">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 text-white font-bold flex items-center justify-center text-sm shadow-xs shrink-0">
-                    {scannedResult.data.customerName ? scannedResult.data.customerName.charAt(0).toUpperCase() : "S"}
-                  </div>
-                  <div className="min-w-0 flex-1 text-xs">
-                    <span className="font-bold text-stone-900 block truncate">{scannedResult.data.customerName || "Student Diner"}</span>
-                    <span className="text-[11px] text-stone-500 block truncate">{scannedResult.data.customerEmail}</span>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-[10px] font-bold text-orange-700 bg-orange-100/80 px-2 py-0.5 rounded uppercase">
-                      {scannedResult.data.mealType || "Thali"}
+                    <span>
+                      {isNonVeg ? "🔴 NON-VEG THALI" : isEgg ? "🥚 EGG THALI" : "🟢 PURE VEG THALI"}
                     </span>
-                    <span className="text-[10px] text-stone-400 block mt-0.5">{scannedResult.data.bookingDate}</span>
-                  </div>
-                </div>
-
-                {/* Specifics for Membership Pass */}
-                {(scannedResult.tokenType === "membership" || scannedResult.type === "subscription") && (
-                  <div className="p-3 bg-white rounded-lg border border-stone-200 text-xs flex justify-between items-center">
-                    <div>
-                      <span className="font-medium text-stone-800 block">{scannedResult.data.planName}</span>
-                      <span className="text-[10px] text-stone-500 uppercase">
-                        {scannedResult.data.category} • {scannedResult.data.frequency}
-                      </span>
-                    </div>
-                    <span className="px-2.5 py-1 bg-stone-100 text-stone-800 font-medium rounded-md text-xs">
-                      {scannedResult.data.remainingTokens} Tokens Left
+                    <span className="font-mono text-[11px] bg-black/20 px-2 py-0.5 rounded">
+                      {scannedResult.data.token}
                     </span>
                   </div>
-                )}
 
-                {/* Specifics for Per-Plate Meal Booking */}
-                {(scannedResult.tokenType === "per_plate" || scannedResult.type === "order") && (
-                  <div className="p-3 bg-white rounded-lg border border-stone-200 text-xs flex justify-between items-center">
-                    <div>
-                      <span className="font-medium text-stone-800 block">Single-Meal Booking</span>
-                      <span className="text-[10px] text-emerald-700 font-medium">
-                        Payment: {scannedResult.data.paymentStatus || "Paid"}
-                      </span>
-                    </div>
-                    <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 font-medium rounded-md text-xs border border-emerald-200">
-                      ₹{scannedResult.data.amount || 0}
-                    </span>
-                  </div>
-                )}
-
-                {/* Anti-Fraud Warning for Locked/Pending UPI Payments */}
-                {(scannedResult.data.tokenStatus === "locked" || scannedResult.data.paymentStatus === "pending_verification") && (
-                  <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-xl space-y-2 text-xs">
-                    <div className="flex items-center gap-2 text-amber-900 font-bold">
-                      <span className="text-base">⚠️</span>
-                      <span>Payment Pending Verification: Do not serve meal until approved.</span>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-800 pt-1 border-t border-amber-200">
-                      <span>UTR: <strong className="font-mono">{scannedResult.data.utrNumber || "N/A"}</strong></span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const orderToApprove = orders.find((o) => o.token === scannedResult.data.token) ||
-                            pendingUpiOrders.find((o) => o.token === scannedResult.data.token);
-                          if (orderToApprove) {
-                            await handleApproveUpi(orderToApprove._id);
-                            await processScannedPayload(scannedResult.data.token);
-                          }
-                        }}
-                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition text-xs flex items-center gap-1"
+                  <div className="p-4 space-y-3.5">
+                    {/* BIG THALI NAME TO SERVE */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">
+                          Serve This Plate
+                        </span>
+                        <h4 className="text-lg font-extrabold text-stone-900 leading-tight">
+                          1 × {scannedResult.data.thaliName || "Standard Daily Thali"}
+                        </h4>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
+                          scannedResult.data.tokenStatus === "active" ||
+                          scannedResult.data.tokenStatus === "pending" ||
+                          scannedResult.data.tokenStatus === "paid"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-stone-100 text-stone-600 border-stone-200"
+                        }`}
                       >
-                        <span>Approve & Unlock Now ✓</span>
-                      </button>
+                        {scannedResult.data.tokenStatus}
+                      </span>
                     </div>
-                  </div>
-                )}
 
-                {/* Mark as Served Action */}
-                <button
-                  type="button"
-                  disabled={
-                    scanLoading ||
-                    scannedResult.data.tokenStatus === "served" ||
-                    scannedResult.data.tokenStatus === "redeemed" ||
-                    scannedResult.data.tokenStatus === "locked" ||
-                    scannedResult.data.paymentStatus === "pending_verification"
-                  }
-                  onClick={() => handleRedeemToken(scannedResult.data.token)}
-                  className={`w-full py-3.5 font-black text-xs uppercase tracking-wider rounded-2xl transition shadow-md flex items-center justify-center gap-2 btn-bouncy ${
-                    scannedResult.data.tokenStatus === "locked" || scannedResult.data.paymentStatus === "pending_verification"
-                      ? "bg-amber-100 text-amber-800 border-2 border-amber-300 cursor-not-allowed"
-                      : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:bg-stone-200 disabled:text-stone-400 text-white shadow-emerald-600/25 cursor-pointer"
-                  }`}
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span>
-                    {scannedResult.data.tokenStatus === "locked" || scannedResult.data.paymentStatus === "pending_verification"
-                      ? "⚠️ Cannot Serve: UPI Payment Pending Verification"
-                      : scannedResult.data.tokenStatus === "served" || scannedResult.data.tokenStatus === "redeemed"
-                      ? "Meal Already Served"
-                      : scannedResult.tokenType === "membership" || scannedResult.type === "subscription"
-                      ? "🍽️ Deduct 1 Token & Mark Served"
-                      : "🍽️ Hand Over Meal & Redeem Ticket"}
-                  </span>
-                </button>
-              </div>
-            )}
+                    {/* Customer & Meal Window */}
+                    <div className="flex items-center gap-3 p-3 bg-stone-50 rounded-xl border border-stone-200/80">
+                      <div className="w-9 h-9 rounded-full bg-orange-600 text-white font-bold flex items-center justify-center text-sm shrink-0">
+                        {scannedResult.data.customerName ? scannedResult.data.customerName.charAt(0).toUpperCase() : "S"}
+                      </div>
+                      <div className="min-w-0 flex-1 text-xs">
+                        <span className="font-bold text-stone-900 block truncate">
+                          {scannedResult.data.customerName || "Student Diner"}
+                          {scannedResult.data.phoneLast4 ? (
+                            <span className="text-stone-500 font-mono"> •••{scannedResult.data.phoneLast4}</span>
+                          ) : null}
+                        </span>
+                        <span className="text-[11px] text-stone-500 block truncate">
+                          {scannedResult.data.bookingDate} • {scannedResult.data.validWindowLabel || scannedResult.data.timeSlot || scannedResult.data.mealType}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-bold text-orange-700 bg-orange-100 px-2 py-0.5 rounded uppercase shrink-0">
+                        {scannedResult.data.mealType || "Meal"}
+                      </span>
+                    </div>
+
+                    {/* Pass / Payment Details */}
+                    {(scannedResult.tokenType === "membership" || scannedResult.type === "subscription") && (
+                      <div className="p-2.5 bg-stone-50 rounded-lg border border-stone-200 text-xs flex justify-between items-center">
+                        <div>
+                          <span className="font-semibold text-stone-800 block">{scannedResult.data.planName}</span>
+                          <span className="text-[10px] text-stone-500 uppercase">
+                            Membership Token • {scannedResult.data.category}
+                          </span>
+                        </div>
+                        <span className="px-2.5 py-1 bg-white border border-stone-200 text-stone-800 font-bold rounded-md text-xs">
+                          {scannedResult.data.remainingTokens} Left
+                        </span>
+                      </div>
+                    )}
+
+                    {(scannedResult.tokenType === "per_plate" || scannedResult.type === "order") && (
+                      <div className="p-2.5 bg-stone-50 rounded-lg border border-stone-200 text-xs flex justify-between items-center">
+                        <div>
+                          <span className="font-semibold text-stone-800 block">Single-Plate Booking</span>
+                          <span className="text-[10px] text-emerald-700 font-medium">
+                            Payment: {scannedResult.data.paymentStatus || "Paid"}
+                          </span>
+                        </div>
+                        <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 font-bold rounded-md text-xs border border-emerald-200">
+                          ₹{scannedResult.data.amount || 0} Paid
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Anti-Fraud Warning for Locked/Pending UPI Payments */}
+                    {(scannedResult.data.tokenStatus === "locked" || scannedResult.data.paymentStatus === "pending_verification") && (
+                      <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl space-y-2 text-xs">
+                        <div className="flex items-center gap-2 text-amber-900 font-bold">
+                          <span className="text-base">⚠️</span>
+                          <span>Payment Pending Verification: Do not serve meal until approved.</span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-800 pt-1 border-t border-amber-200">
+                          <span>UTR: <strong className="font-mono">{scannedResult.data.utrNumber || "N/A"}</strong></span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const orderToApprove = orders.find((o) => o.token === scannedResult.data.token) ||
+                                pendingUpiOrders.find((o) => o.token === scannedResult.data.token);
+                              if (orderToApprove) {
+                                await handleApproveUpi(orderToApprove._id);
+                                await processScannedPayload(scannedResult.data.token, { source: "manual_code" });
+                              }
+                            }}
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition text-xs flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>Approve &amp; Unlock Now ✓</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Mark as Served Action */}
+                    <button
+                      type="button"
+                      disabled={
+                        scanLoading ||
+                        scannedResult.data.tokenStatus === "served" ||
+                        scannedResult.data.tokenStatus === "redeemed" ||
+                        scannedResult.data.tokenStatus === "locked" ||
+                        scannedResult.data.paymentStatus === "pending_verification"
+                      }
+                      onClick={() => handleRedeemToken(scannedResult.data.token)}
+                      className={`w-full py-3.5 font-black text-xs uppercase tracking-wider rounded-2xl transition shadow-md flex items-center justify-center gap-2 btn-bouncy ${
+                        scannedResult.data.tokenStatus === "locked" || scannedResult.data.paymentStatus === "pending_verification"
+                          ? "bg-amber-100 text-amber-800 border-2 border-amber-300 cursor-not-allowed"
+                          : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:bg-stone-200 disabled:text-stone-400 text-white shadow-emerald-600/25 cursor-pointer"
+                      }`}
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>
+                        {scannedResult.data.tokenStatus === "locked" || scannedResult.data.paymentStatus === "pending_verification"
+                          ? "⚠️ Cannot Serve: UPI Payment Pending Verification"
+                          : scannedResult.data.tokenStatus === "served" || scannedResult.data.tokenStatus === "redeemed"
+                          ? "Meal Already Served"
+                          : "🍽️ Confirm & Mark Served"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Collapsible Security & Scan Audit Log */}
+            <div className="pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={() => setShowAuditLog((v) => !v)}
+                className="w-full flex items-center justify-between text-xs font-semibold text-stone-600 hover:text-stone-900 py-1 cursor-pointer"
+              >
+                <span>
+                  🛡️ Counter Scan Audit Log ({scanAuditLogs.filter((l) => String(l.outcome).startsWith("blocked_")).length} blocked)
+                </span>
+                <span className="text-[11px] text-orange-600">{showAuditLog ? "Hide ▲" : "View ▼"}</span>
+              </button>
+
+              {showAuditLog && (
+                <div className="mt-2 space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                  {scanAuditLogs.length === 0 ? (
+                    <p className="text-[11px] text-stone-400 text-center py-3">No counter scan events recorded yet.</p>
+                  ) : (
+                    scanAuditLogs.map((log) => {
+                      const isBlocked = String(log.outcome).startsWith("blocked_");
+                      return (
+                        <div
+                          key={log._id}
+                          className={`p-2.5 rounded-xl border text-[11px] flex items-start justify-between gap-2 ${
+                            isBlocked ? "bg-red-50/70 border-red-200 text-red-900" : "bg-stone-50 border-stone-200 text-stone-800"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <span className="font-mono font-bold block">
+                              {log.token} • {log.outcome.replace(/_/g, " ").toUpperCase()}
+                            </span>
+                            <span className="text-[10px] opacity-80 block">{log.reason}</span>
+                          </div>
+                          <span className="text-[10px] text-stone-500 shrink-0">
+                            {new Date(log.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

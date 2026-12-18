@@ -282,6 +282,7 @@ router.post("/:id/redeem", async (req, res) => {
 
     const tokenCode = generateSlotToken();
     const finalSlotWindow = timeSlot || matchedSlot?.timeWindow || (period.includes("dinner") ? "08:00 PM – 08:30 PM" : "12:30 PM – 01:00 PM");
+    const resolvedCategory = sub.category === "non_veg" ? "Non-Veg" : "Veg";
 
     // Decrement 1 token from membership
     sub.remainingTokens -= 1;
@@ -291,6 +292,7 @@ router.post("/:id/redeem", async (req, res) => {
       mealType: `${period.toUpperCase()} (${finalSlotWindow})`,
       timeSlot: finalSlotWindow,
       thaliName: thaliName || `${sub.category.toUpperCase()} Membership Thali`,
+      thaliCategory: resolvedCategory,
       status: "pending",
       redeemedAt: new Date(),
     });
@@ -309,11 +311,12 @@ router.post("/:id/redeem", async (req, res) => {
         messName: mess?.name || "Messta Partner Mess",
         userId: sub.userId,
         userEmail: sub.userEmail,
+        userPhone: sub.userPhone || "",
         userName: sub.userName || "Passholder",
         mealType: period,
         timeSlot: finalSlotWindow,
         thaliName: thaliName || `${sub.category.toUpperCase()} Membership Thali`,
-        thaliCategory: sub.category === "non_veg" ? "Non-Veg" : "Veg",
+        thaliCategory: resolvedCategory,
         bookingType: "membership_token",
         bookingDate: targetDate,
         amount: 0,

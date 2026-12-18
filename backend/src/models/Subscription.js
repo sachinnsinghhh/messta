@@ -6,9 +6,11 @@ const redemptionItemSchema = new mongoose.Schema({
   mealType: { type: String, required: true }, // "lunch", "dinner", "morning", "evening"
   timeSlot: { type: String, default: "" }, // e.g., "12:30 PM – 01:00 PM"
   thaliName: { type: String, default: "" }, // e.g., "Royal Paneer Special Thali"
+  thaliCategory: { type: String, default: "Veg" }, // "Veg", "Non-Veg", "Egg"
   status: { type: String, enum: ["pending", "served", "cancelled"], default: "pending" },
   redeemedAt: { type: Date, default: Date.now },
   servedAt: { type: Date },
+  scannedByStaffName: { type: String, default: "" },
 });
 
 const subscriptionSchema = new mongoose.Schema(

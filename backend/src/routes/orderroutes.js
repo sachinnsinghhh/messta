@@ -8,6 +8,8 @@ const {
   verifyToken,
   redeemToken,
   scanQrCode,
+  generateSignedQr,
+  getQrScanAudit,
   getMessOrders,
   getPendingUpiOrders,
   approveUpiPayment,
@@ -21,7 +23,9 @@ router.post("/verify-payment", verifyPayment);
 router.post("/smart-book", smartBook);
 router.get("/user/:userId", getUserOrders);
 
-// Counter Token & QR Scanner endpoints (dual support for orders and student memberships)
+// Counter Token & QR Scanner endpoints (7-Gate Cryptographic Protection)
+router.post("/qr-signature", generateSignedQr);
+router.get("/scan-audit/:messId", getQrScanAudit);
 router.post("/scan-qr", scanQrCode);
 router.get("/token/:token", verifyToken);
 router.put("/token/:token/redeem", redeemToken);

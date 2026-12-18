@@ -6,9 +6,16 @@ const Mess = require("../models/mess");
 const MessPlan = require("../models/MessPlan");
 const Subscription = require("../models/Subscription");
 const Staff = require("../models/Staff");
+const QrScanAudit = require("../models/qrScanAudit");
 const { deductRecipeStockFromInventory } = require("./inventorycontroller");
 const { creditPartnerWallet } = require("./walletcontroller");
 const { evaluateCutOff, getNowIST, formatDate, getTomorrowIST } = require("../utils/bookingCutoff");
+const {
+  signQrPayload,
+  verifyQrSignature,
+  validateMealTimeSlotWindow,
+  normalizeShiftKey,
+} = require("../utils/qrSecurity");
 
 // Helper to record staff meal redemption metrics
 const recordStaffMealRedemption = async (staffId) => {
@@ -409,81 +416,498 @@ exports.verifyToken = async (req, res) => {
   }
 };
 
-// @desc    Counter Scanner: Redeem/Mark Meal as Served (Dual handler for Orders & Subscriptions)
-// @route   PUT /api/orders/token/:token/redeem
-exports.redeemToken = async (req, res) => {
+const logQrAudit = async (entry) => {
   try {
-    const rawToken = req.params.token.toUpperCase().trim();
-    const { staffId, staffName, shift } = req.body || {};
-    const todayStr = formatDate(getNowIST());
+    if (!entry?.messId || !mongoose.Types.ObjectId.isValid(entry.messId)) return;
+    await QrScanAudit.create({
+      messId: entry.messId,
+      actualTokenMessId:
+        entry.actualTokenMessId && mongoose.Types.ObjectId.isValid(entry.actualTokenMessId)
+          ? entry.actualTokenMessId
+          : null,
+      token: String(entry.token || "UNKNOWN").toUpperCase().slice(0, 64),
+      tokenType: entry.tokenType || "unknown",
+      studentName: entry.studentName || "",
+      thaliName: entry.thaliName || "",
+      thaliCategory: entry.thaliCategory || "",
+      outcome: entry.outcome,
+      reason: entry.reason || "",
+      source: entry.source === "manual_code" ? "manual_code" : "qr_camera",
+      overrideUsed: Boolean(entry.overrideUsed),
+      staffId: entry.staffId && mongoose.Types.ObjectId.isValid(entry.staffId) ? entry.staffId : null,
+      staffName: entry.staffName || "Counter Desk",
+    });
+  } catch {
+    // Audit logging is non-blocking
+  }
+};
 
-    // 1. Check if it's an Order
-    const order = await Order.findOne({ token: rawToken });
-    if (order) {
-      if (order.tokenStatus === "redeemed") {
-        return res.status(400).json({
+const formatPhoneLast4 = (phone) => {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.length >= 4 ? digits.slice(-4) : "";
+};
+
+const authorizeMessScanner = async ({ scannerMessId, ownerEmail, ownerUid, isSuperAdmin }) => {
+  if (!scannerMessId || !mongoose.Types.ObjectId.isValid(scannerMessId)) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Counter mess ID (scannerMessId) is required to verify or redeem tokens.",
+    };
+  }
+
+  const mess = await Mess.findById(scannerMessId);
+  if (!mess) {
+    return { ok: false, status: 404, message: "Selected counter mess outlet not found." };
+  }
+
+  if (isSuperAdmin === true) {
+    return { ok: true, mess };
+  }
+
+  const isDefaultDemoMess = !mess.ownerEmail || mess.ownerEmail === "owner@messta.com";
+  if (isDefaultDemoMess) {
+    return { ok: true, mess };
+  }
+
+  const cleanEmail = String(ownerEmail || "").toLowerCase().trim();
+  const cleanUid = String(ownerUid || "").trim();
+  const managerEmails = (mess.allowedManagerEmails || []).map((e) => String(e).toLowerCase().trim());
+
+  const isAuthorizedOwner =
+    (cleanEmail && (mess.ownerEmail === cleanEmail || managerEmails.includes(cleanEmail))) ||
+    (cleanUid && mess.ownerId && String(mess.ownerId) === cleanUid);
+
+  if (!isAuthorizedOwner) {
+    return {
+      ok: false,
+      status: 403,
+      message: "Unauthorized counter device: You do not have permission to scan for this mess outlet.",
+    };
+  }
+
+  return { ok: true, mess };
+};
+
+const formatServedTimestamp = (dateVal) => {
+  if (!dateVal) return "";
+  try {
+    return new Date(dateVal).toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return "";
+  }
+};
+
+const resolveTokenRecord = async (rawToken) => {
+  const order = await Order.findOne({ token: rawToken });
+  const subscription = await Subscription.findOne({
+    $or: [{ "dailyRedemptions.tokenCode": rawToken }, { passCode: rawToken }],
+  }).populate("messId");
+
+  return { order, subscription };
+};
+
+const buildEnrichedCounterData = ({
+  rawToken,
+  order,
+  subscription,
+  redemption,
+  messDoc,
+  validWindowLabel,
+  canOverrideSlot = false,
+  reasonCode = "",
+  source = "qr_camera",
+}) => {
+  const isMembership = Boolean(subscription || order?.bookingType === "membership_token");
+  const thaliCatRaw =
+    order?.thaliCategory ||
+    redemption?.thaliCategory ||
+    (subscription?.category === "non_veg" ? "Non-Veg" : "Veg");
+  const resolvedThaliName =
+    order?.thaliName ||
+    redemption?.thaliName ||
+    (subscription ? `${subscription.planName} Thali` : "Standard Daily Thali");
+
+  return {
+    token: rawToken,
+    tokenStatus: order
+      ? order.tokenStatus
+      : redemption
+        ? redemption.status
+        : subscription?.status || "active",
+    paymentStatus: order ? order.paymentStatus : "paid",
+    customerName: order?.userName || subscription?.userName || "Student Diner",
+    customerEmail: order?.userEmail || subscription?.userEmail || "",
+    phoneLast4: formatPhoneLast4(order?.userPhone || subscription?.userPhone),
+    thaliName: resolvedThaliName,
+    thaliCategory: thaliCatRaw,
+    mealType: order?.mealType || redemption?.mealType || "Daily Pass",
+    timeSlot: order?.timeSlot || redemption?.timeSlot || "",
+    validWindowLabel: validWindowLabel || order?.timeSlot || redemption?.timeSlot || "Active Meal Hours",
+    bookingDate: order?.bookingDate || redemption?.date || formatDate(getNowIST()),
+    amount: order?.amount ?? 0,
+    messId: order?.messId || messDoc?._id || subscription?.messId?._id || subscription?.messId || "",
+    messName: order?.messName || messDoc?.name || subscription?.messId?.name || "Messta Partner Mess",
+    utrNumber: order?.utrNumber || null,
+    paymentMethod: order?.paymentMethod || "token_pass",
+    rejectionReason: order?.rejectionReason || null,
+    planName: subscription?.planName || null,
+    category: subscription?.category || null,
+    frequency: subscription?.frequency || null,
+    remainingTokens: subscription?.remainingTokens ?? null,
+    totalTokens: subscription?.totalTokens ?? null,
+    subscriptionId: subscription?._id || null,
+    redeemedAt: order?.redeemedAt || redemption?.servedAt || null,
+    scannedByStaffName: order?.scannedByStaffName || redemption?.scannedByStaffName || null,
+    scannedShift: order?.scannedShift || null,
+    canOverrideSlot,
+    reasonCode,
+    source,
+    isMembership,
+  };
+};
+
+// Shared 7-Gate Counter Verification & Atomic Redemption Engine
+const verifyAndProcessCounterToken = async ({
+  rawToken,
+  scannerMess,
+  autoRedeem = false,
+  allowSlotOverride = false,
+  source = "qr_camera",
+  staffId = null,
+  staffName = "Counter Desk",
+  shift = "General Shift",
+  payloadMealType = "",
+}) => {
+  const todayStr = formatDate(getNowIST());
+  const { order, subscription } = await resolveTokenRecord(rawToken);
+
+  // Token not found
+  if (!order && !subscription) {
+    await logQrAudit({
+      messId: scannerMess._id,
+      token: rawToken,
+      outcome: "blocked_not_found",
+      reason: "Token code not found in orders or memberships.",
+      source,
+      staffId,
+      staffName,
+    });
+    return {
+      status: 404,
+      body: {
+        success: false,
+        reasonCode: "not_found",
+        message: `Token '${rawToken}' not found in active bookings or student memberships.`,
+      },
+    };
+  }
+
+  // Decide authoritative primary record (Order handles both direct orders & synchronized membership slot orders)
+  if (order) {
+    const tokenMessId = String(order.messId);
+    const scannerMessIdStr = String(scannerMess._id);
+
+    // GATE 4: Mess Ownership Validation BEFORE any mutation!
+    if (tokenMessId !== scannerMessIdStr) {
+      await logQrAudit({
+        messId: scannerMess._id,
+        actualTokenMessId: order.messId,
+        token: rawToken,
+        tokenType: order.bookingType === "membership_token" ? "membership" : "per_plate",
+        studentName: order.userName,
+        thaliName: order.thaliName,
+        thaliCategory: order.thaliCategory,
+        outcome: "blocked_wrong_mess",
+        reason: `Token belongs to ${order.messName || "another mess"}, scanned at ${scannerMess.name}.`,
+        source,
+        staffId,
+        staffName,
+      });
+
+      return {
+        status: 403,
+        body: {
           success: false,
-          message: "This token has ALREADY been redeemed!",
-          order,
-        });
-      }
+          reasonCode: "wrong_mess",
+          message: `WRONG OUTLET: This QR belongs to "${order.messName || "another mess"}", NOT "${scannerMess.name}". Token was NOT consumed.`,
+          tokenType: order.bookingType === "membership_token" ? "membership" : "per_plate",
+        },
+      };
+    }
 
-      if (order.tokenStatus === "locked" || order.paymentStatus === "pending_verification") {
-        return res.status(400).json({
+    const tokenTypeLabel = order.bookingType === "membership_token" ? "membership" : "per_plate";
+    const linkedRedemption = subscription?.dailyRedemptions?.find((r) => r.tokenCode === rawToken);
+
+    // GATE 6A: Already Redeemed check (returns exact audit details)
+    if (order.tokenStatus === "redeemed") {
+      const servedTimeStr = formatServedTimestamp(order.redeemedAt);
+      const servedBy = order.scannedByStaffName || "Counter Desk";
+      await logQrAudit({
+        messId: scannerMess._id,
+        actualTokenMessId: order.messId,
+        token: rawToken,
+        tokenType: tokenTypeLabel,
+        studentName: order.userName,
+        thaliName: order.thaliName,
+        thaliCategory: order.thaliCategory,
+        outcome: "blocked_already_redeemed",
+        reason: `Already redeemed${servedTimeStr ? ` at ${servedTimeStr}` : ""} by ${servedBy}.`,
+        source,
+        staffId,
+        staffName,
+      });
+
+      return {
+        status: 409,
+        body: {
           success: false,
-          message: `⚠️ PAYMENT PENDING: Token is LOCKED (UTR: ${order.utrNumber || "N/A"}). Please approve the student's UPI reference on your Counter Desk before serving meal.`,
-          order,
-        });
-      }
-
-      if (order.tokenStatus === "cancelled" || order.paymentStatus === "failed") {
-        return res.status(400).json({
-          success: false,
-          message: "❌ CANCELLED: This meal reservation was rejected or payment failed. Do not serve meal.",
-          order,
-        });
-      }
-
-      if (order.paymentStatus !== "paid") {
-        return res.status(400).json({
-          success: false,
-          message: "Cannot redeem meal: Payment status is not completed.",
-          order,
-        });
-      }
-
-      // Advance Slot Validation: Ensure meal is scheduled for today
-      if (order.bookingDate) {
-        if (order.bookingDate > todayStr) {
-          return res.status(400).json({
-            success: false,
-            message: `Seat locked for TOMORROW (${order.bookingDate})! Under Advance Slot Booking policy, this meal can only be served tomorrow.`,
+          reasonCode: "already_redeemed",
+          tokenType: tokenTypeLabel,
+          message: `ALREADY REDEEMED: Served${servedTimeStr ? ` today at ${servedTimeStr}` : ""} by ${servedBy}. Do NOT serve again.`,
+          data: buildEnrichedCounterData({
+            rawToken,
             order,
-          });
-        }
-        if (order.bookingDate < todayStr) {
-          return res.status(400).json({
-            success: false,
-            message: `This meal reservation was scheduled for ${order.bookingDate} and has expired.`,
+            subscription,
+            redemption: linkedRedemption,
+            messDoc: scannerMess,
+            reasonCode: "already_redeemed",
+            source,
+          }),
+        },
+      };
+    }
+
+    // GATE 6B: Cancelled / Rejected check
+    if (order.tokenStatus === "cancelled" || order.paymentStatus === "failed") {
+      await logQrAudit({
+        messId: scannerMess._id,
+        token: rawToken,
+        tokenType: tokenTypeLabel,
+        studentName: order.userName,
+        thaliName: order.thaliName,
+        outcome: "blocked_unpaid",
+        reason: "Order cancelled or payment failed.",
+        source,
+        staffId,
+        staffName,
+      });
+      return {
+        status: 400,
+        body: {
+          success: false,
+          reasonCode: "cancelled",
+          tokenType: tokenTypeLabel,
+          message: "CANCELLED: This reservation was cancelled or payment failed. Do NOT serve meal.",
+          data: buildEnrichedCounterData({
+            rawToken,
             order,
-          });
-        }
+            subscription,
+            redemption: linkedRedemption,
+            messDoc: scannerMess,
+            reasonCode: "cancelled",
+            source,
+          }),
+        },
+      };
+    }
+
+    // GATE 5: Date & Meal Time-Slot Window Validation
+    const slotEval = validateMealTimeSlotWindow({
+      mess: scannerMess,
+      bookingDate: order.bookingDate,
+      mealType: order.mealType,
+      timeSlot: order.timeSlot,
+      allowSlotOverride,
+    });
+
+    if (!slotEval.valid) {
+      await logQrAudit({
+        messId: scannerMess._id,
+        actualTokenMessId: order.messId,
+        token: rawToken,
+        tokenType: tokenTypeLabel,
+        studentName: order.userName,
+        thaliName: order.thaliName,
+        thaliCategory: order.thaliCategory,
+        outcome: slotEval.reasonCode.startsWith("wrong_date") ? "blocked_wrong_date" : "blocked_wrong_slot",
+        reason: slotEval.message,
+        source,
+        staffId,
+        staffName,
+      });
+
+      return {
+        status: 400,
+        body: {
+          success: false,
+          reasonCode: slotEval.reasonCode,
+          canOverrideSlot: Boolean(slotEval.canOverrideSlot),
+          validWindowLabel: slotEval.validWindowLabel,
+          tokenType: tokenTypeLabel,
+          message: slotEval.message,
+          data: buildEnrichedCounterData({
+            rawToken,
+            order,
+            subscription,
+            redemption: linkedRedemption,
+            messDoc: scannerMess,
+            validWindowLabel: slotEval.validWindowLabel,
+            canOverrideSlot: Boolean(slotEval.canOverrideSlot),
+            reasonCode: slotEval.reasonCode,
+            source,
+          }),
+        },
+      };
+    }
+
+    // GATE 6C: Locked / Pending UPI Verification
+    const isLocked = order.tokenStatus === "locked" || order.paymentStatus === "pending_verification" || order.paymentStatus !== "paid";
+    if (isLocked) {
+      if (autoRedeem) {
+        await logQrAudit({
+          messId: scannerMess._id,
+          token: rawToken,
+          tokenType: tokenTypeLabel,
+          studentName: order.userName,
+          thaliName: order.thaliName,
+          outcome: "blocked_unpaid",
+          reason: `Payment pending (${order.paymentStatus}).`,
+          source,
+          staffId,
+          staffName,
+        });
+        return {
+          status: 400,
+          body: {
+            success: false,
+            reasonCode: "payment_pending",
+            tokenType: tokenTypeLabel,
+            message: `PAYMENT PENDING: Token is locked (UTR: ${order.utrNumber || "N/A"}). Approve UPI payment on Counter Desk first.`,
+            data: buildEnrichedCounterData({
+              rawToken,
+              order,
+              subscription,
+              redemption: linkedRedemption,
+              messDoc: scannerMess,
+              validWindowLabel: slotEval.validWindowLabel,
+              source,
+            }),
+          },
+        };
       }
 
-      order.tokenStatus = "redeemed";
-      order.redeemedAt = new Date();
-      if (staffId && mongoose.Types.ObjectId.isValid(staffId)) {
-        order.scannedByStaffId = staffId;
-      }
-      if (staffName) {
-        order.scannedByStaffName = staffName;
-      }
-      if (shift) {
-        order.scannedShift = shift;
-      }
-      await order.save();
+      // Preview mode returns enriched card with Approve & Unlock button
+      return {
+        status: 200,
+        body: {
+          success: true,
+          redeemed: false,
+          tokenType: tokenTypeLabel,
+          message: "Token locked: UPI payment pending counter staff verification.",
+          data: buildEnrichedCounterData({
+            rawToken,
+            order,
+            subscription,
+            redemption: linkedRedemption,
+            messDoc: scannerMess,
+            validWindowLabel: slotEval.validWindowLabel,
+            source,
+          }),
+        },
+      };
+    }
 
-      // Synchronize with Subscription if it was booked with a membership token
+    // Preview-only verified response
+    if (!autoRedeem) {
+      await logQrAudit({
+        messId: scannerMess._id,
+        actualTokenMessId: order.messId,
+        token: rawToken,
+        tokenType: tokenTypeLabel,
+        studentName: order.userName,
+        thaliName: order.thaliName,
+        thaliCategory: order.thaliCategory,
+        outcome: "verified_preview",
+        reason: slotEval.overrideApplied ? "Preview verified with slot override." : "Valid ticket verified.",
+        source,
+        overrideUsed: Boolean(slotEval.overrideApplied),
+        staffId,
+        staffName,
+      });
+
+      return {
+        status: 200,
+        body: {
+          success: true,
+          redeemed: false,
+          tokenType: tokenTypeLabel,
+          message: slotEval.overrideApplied
+            ? "Ticket verified (Late/Shift Override applied)."
+            : "Meal ticket verified & valid for current window.",
+          data: buildEnrichedCounterData({
+            rawToken,
+            order,
+            subscription,
+            redemption: linkedRedemption,
+            messDoc: scannerMess,
+            validWindowLabel: slotEval.validWindowLabel,
+            source,
+          }),
+        },
+      };
+    }
+
+    // GATE 7: ATOMIC Single-Use Lock (defeats 2-device concurrent scan race conditions)
+    const redeemedOrder = await Order.findOneAndUpdate(
+      {
+        _id: order._id,
+        messId: scannerMess._id,
+        tokenStatus: { $in: ["active", "paid"] },
+        paymentStatus: "paid",
+      },
+      {
+        $set: {
+          tokenStatus: "redeemed",
+          redeemedAt: new Date(),
+          ...(staffId && mongoose.Types.ObjectId.isValid(staffId) ? { scannedByStaffId: staffId } : {}),
+          scannedByStaffName: staffName || "Counter Desk",
+          scannedShift: shift || "General Shift",
+        },
+      },
+      { new: true }
+    );
+
+    if (!redeemedOrder) {
+      await logQrAudit({
+        messId: scannerMess._id,
+        token: rawToken,
+        tokenType: tokenTypeLabel,
+        studentName: order.userName,
+        thaliName: order.thaliName,
+        outcome: "blocked_already_redeemed",
+        reason: "Concurrent scan lost atomic lock (already redeemed).",
+        source,
+        staffId,
+        staffName,
+      });
+      return {
+        status: 409,
+        body: {
+          success: false,
+          reasonCode: "already_redeemed",
+          message: `ALREADY REDEEMED: Ticket ${rawToken} was just redeemed at another counter!`,
+        },
+      };
+    }
+
+    // Sync companion Subscription slot if applicable
+    if (subscription || order.bookingType === "membership_token") {
       try {
         await Subscription.updateOne(
           { "dailyRedemptions.tokenCode": rawToken },
@@ -495,164 +919,665 @@ exports.redeemToken = async (req, res) => {
             },
           }
         );
-      } catch (err) {
+      } catch {
         // Non-blocking
       }
-
-      // Attribute accountability to staff member
-      recordStaffMealRedemption(staffId);
-
-      // Automated Inventory Deduction on meal served
-      deductRecipeStockFromInventory({
-        messId: order.messId,
-        thaliName: order.thaliName,
-        orderId: order._id,
-        studentName: order.userName,
-      });
-
-      return res.status(200).json({
-        success: true,
-        message: `Token ${rawToken} redeemed successfully! Meal served.`,
-        data: order,
-      });
     }
 
-    // 2. Check if it's a Subscription Daily Slot or Pass
-    const sub = await Subscription.findOne({
-      $or: [
-        { "dailyRedemptions.tokenCode": rawToken },
-        { passCode: rawToken },
-      ],
-    }).populate("messId");
-
-    if (sub) {
-      const redemption = sub.dailyRedemptions.find((r) => r.tokenCode === rawToken);
-
-      if (redemption) {
-        if (redemption.status === "served") {
-          return res.status(400).json({
-            success: false,
-            message: `Daily meal slot token ${rawToken} was already marked as served!`,
-          });
-        }
-        if (redemption.date) {
-          if (redemption.date > todayStr) {
-            return res.status(400).json({
-              success: false,
-              message: `Membership seat reservation is locked for TOMORROW (${redemption.date})! It can only be served tomorrow.`,
-            });
-          }
-          if (redemption.date < todayStr) {
-            return res.status(400).json({
-              success: false,
-              message: `This membership meal reservation was scheduled for ${redemption.date} and has expired.`,
-            });
-          }
-        }
-
-        redemption.status = "served";
-        redemption.servedAt = new Date();
-        if (staffName) redemption.scannedByStaffName = staffName;
-
-        // Sync companion order if exists
-        try {
-          await Order.updateOne(
-            { token: rawToken },
-            {
-              $set: {
-                tokenStatus: "redeemed",
-                redeemedAt: new Date(),
-                scannedByStaffName: staffName || "Counter Desk",
-              },
-            }
-          );
-        } catch {}
-      } else {
-        // Direct redemption via passCode:
-        // Under Advance Slot Booking policy, passholders MUST reserve their slot 1 day in advance.
-        const todayReservation = (sub.dailyRedemptions || []).find(
-          (r) => r.date === todayStr && r.status === "pending"
-        );
-
-        if (todayReservation) {
-          // Auto-fulfill their today advance reservation
-          todayReservation.status = "served";
-          todayReservation.servedAt = new Date();
-          if (staffName) todayReservation.scannedByStaffName = staffName;
-          try {
-            await Order.updateOne(
-              { token: todayReservation.tokenCode },
-              {
-                $set: {
-                  tokenStatus: "redeemed",
-                  redeemedAt: new Date(),
-                  scannedByStaffName: staffName || "Counter Desk",
-                },
-              }
-            );
-          } catch {}
-        } else {
-          // Advance Only check
-          const isAdvanceOnly = sub.messId?.advanceBookingConfig?.isAdvanceOnly !== false;
-          if (isAdvanceOnly) {
-            return res.status(400).json({
-              success: false,
-              message: `No advance meal slot locked for today (${todayStr})! Under Messta Advance Slot Booking rules, monthly passholders must lock their slot 1 day prior. Same-day walk-in is blocked to prevent kitchen rationing shortages.`,
-            });
-          }
-
-          // Fallback only if advance-only is turned off
-          if (sub.remainingTokens <= 0) {
-            sub.status = "exhausted";
-            sub.isCommunityMember = false;
-            await sub.save();
-            return res.status(400).json({
-              success: false,
-              message: "Student tokens exhausted! Please ask student to renew plan.",
-            });
-          }
-
-          sub.remainingTokens = Math.max(0, sub.remainingTokens - 1);
-          sub.dailyRedemptions.push({
-            tokenCode: rawToken,
-            date: todayStr,
-            mealType: "counter_instant",
-            status: "served",
-            redeemedAt: new Date(),
-            servedAt: new Date(),
-            scannedByStaffName: staffName || "Counter Desk",
-          });
-          if (sub.remainingTokens === 0) {
-            sub.status = "exhausted";
-            sub.isCommunityMember = false;
-          }
-        }
-      }
-
-      await sub.save();
-
-      // Attribute accountability to staff member
-      recordStaffMealRedemption(staffId);
-
-      // Automated Inventory Deduction on subscription meal served
-      deductRecipeStockFromInventory({
-        messId: sub.messId?._id || sub.messId,
-        thaliName: redemption ? redemption.thaliName : sub.planName,
-        subscriptionId: sub._id,
-        studentName: sub.userName,
-      });
-
-      return res.status(200).json({
-        success: true,
-        message: `Student membership meal served! Tokens remaining: ${sub.remainingTokens}`,
-        data: sub,
-      });
-    }
-
-    return res.status(404).json({
-      success: false,
-      message: `Token ${rawToken} not found.`,
+    recordStaffMealRedemption(staffId);
+    deductRecipeStockFromInventory({
+      messId: redeemedOrder.messId,
+      thaliName: redeemedOrder.thaliName,
+      orderId: redeemedOrder._id,
+      studentName: redeemedOrder.userName,
     });
+
+    await logQrAudit({
+      messId: scannerMess._id,
+      actualTokenMessId: redeemedOrder.messId,
+      token: rawToken,
+      tokenType: tokenTypeLabel,
+      studentName: redeemedOrder.userName,
+      thaliName: redeemedOrder.thaliName,
+      thaliCategory: redeemedOrder.thaliCategory,
+      outcome: "redeemed",
+      reason: slotEval.overrideApplied ? "Meal served with owner slot override." : "Meal verified & served.",
+      source,
+      overrideUsed: Boolean(slotEval.overrideApplied),
+      staffId,
+      staffName,
+    });
+
+    return {
+      status: 200,
+      body: {
+        success: true,
+        redeemed: true,
+        tokenType: tokenTypeLabel,
+        message: `${redeemedOrder.thaliName || "Meal"} (${redeemedOrder.thaliCategory || "Veg"}) served to ${redeemedOrder.userName}!`,
+        data: buildEnrichedCounterData({
+          rawToken,
+          order: redeemedOrder,
+          subscription,
+          redemption: linkedRedemption,
+          messDoc: scannerMess,
+          validWindowLabel: slotEval.validWindowLabel,
+          source,
+        }),
+      },
+    };
+  }
+
+  // ── 2. SUBSCRIPTION-ONLY PATH (passCode or legacy slot without companion Order) ──
+  const subMessDoc = subscription.messId?._id ? subscription.messId : null;
+  const subMessIdStr = String(subMessDoc?._id || subscription.messId);
+  const scannerMessIdStr = String(scannerMess._id);
+
+  // GATE 4: Cross-Mess Check BEFORE any write
+  if (subMessIdStr !== scannerMessIdStr) {
+    await logQrAudit({
+      messId: scannerMess._id,
+      actualTokenMessId: subMessIdStr,
+      token: rawToken,
+      tokenType: "membership",
+      studentName: subscription.userName,
+      thaliName: subscription.planName,
+      outcome: "blocked_wrong_mess",
+      reason: `Membership pass belongs to ${subMessDoc?.name || "another mess"}, scanned at ${scannerMess.name}.`,
+      source,
+      staffId,
+      staffName,
+    });
+
+    return {
+      status: 403,
+      body: {
+        success: false,
+        reasonCode: "wrong_mess",
+        tokenType: "membership",
+        message: `WRONG OUTLET: This pass belongs to "${subMessDoc?.name || "another mess"}", NOT "${scannerMess.name}". Pass was NOT charged.`,
+      },
+    };
+  }
+
+  let targetRedemption = (subscription.dailyRedemptions || []).find((r) => r.tokenCode === rawToken);
+
+  // If raw passCode was scanned, find today's pending advance reservation matching current shift
+  if (!targetRedemption) {
+    const todayPending = (subscription.dailyRedemptions || []).filter(
+      (r) => r.date === todayStr && r.status === "pending"
+    );
+    if (todayPending.length > 0) {
+      targetRedemption =
+        todayPending.find((r) =>
+          validateMealTimeSlotWindow({
+            mess: scannerMess,
+            bookingDate: r.date,
+            mealType: r.mealType,
+            timeSlot: r.timeSlot,
+          }).valid
+        ) || todayPending[0];
+    }
+  }
+
+  if (targetRedemption) {
+    if (targetRedemption.status === "served") {
+      const servedTimeStr = formatServedTimestamp(targetRedemption.servedAt);
+      const servedBy = targetRedemption.scannedByStaffName || "Counter Desk";
+      await logQrAudit({
+        messId: scannerMess._id,
+        token: targetRedemption.tokenCode,
+        tokenType: "membership",
+        studentName: subscription.userName,
+        thaliName: targetRedemption.thaliName,
+        outcome: "blocked_already_redeemed",
+        reason: `Membership slot already served at ${servedTimeStr || "earlier"}.`,
+        source,
+        staffId,
+        staffName,
+      });
+      return {
+        status: 409,
+        body: {
+          success: false,
+          reasonCode: "already_redeemed",
+          tokenType: "membership",
+          message: `ALREADY SERVED: Membership slot ${targetRedemption.tokenCode} was already served${servedTimeStr ? ` at ${servedTimeStr}` : ""} by ${servedBy}.`,
+          data: buildEnrichedCounterData({
+            rawToken: targetRedemption.tokenCode,
+            subscription,
+            redemption: targetRedemption,
+            messDoc: scannerMess,
+            reasonCode: "already_redeemed",
+            source,
+          }),
+        },
+      };
+    }
+
+    const slotEval = validateMealTimeSlotWindow({
+      mess: scannerMess,
+      bookingDate: targetRedemption.date,
+      mealType: targetRedemption.mealType,
+      timeSlot: targetRedemption.timeSlot,
+      allowSlotOverride,
+    });
+
+    if (!slotEval.valid) {
+      await logQrAudit({
+        messId: scannerMess._id,
+        token: targetRedemption.tokenCode,
+        tokenType: "membership",
+        studentName: subscription.userName,
+        thaliName: targetRedemption.thaliName,
+        outcome: slotEval.reasonCode.startsWith("wrong_date") ? "blocked_wrong_date" : "blocked_wrong_slot",
+        reason: slotEval.message,
+        source,
+        staffId,
+        staffName,
+      });
+      return {
+        status: 400,
+        body: {
+          success: false,
+          reasonCode: slotEval.reasonCode,
+          canOverrideSlot: Boolean(slotEval.canOverrideSlot),
+          validWindowLabel: slotEval.validWindowLabel,
+          tokenType: "membership",
+          message: slotEval.message,
+          data: buildEnrichedCounterData({
+            rawToken: targetRedemption.tokenCode,
+            subscription,
+            redemption: targetRedemption,
+            messDoc: scannerMess,
+            validWindowLabel: slotEval.validWindowLabel,
+            canOverrideSlot: Boolean(slotEval.canOverrideSlot),
+            reasonCode: slotEval.reasonCode,
+            source,
+          }),
+        },
+      };
+    }
+
+    if (!autoRedeem) {
+      await logQrAudit({
+        messId: scannerMess._id,
+        token: targetRedemption.tokenCode,
+        tokenType: "membership",
+        studentName: subscription.userName,
+        thaliName: targetRedemption.thaliName,
+        outcome: "verified_preview",
+        reason: "Membership reservation verified.",
+        source,
+        overrideUsed: Boolean(slotEval.overrideApplied),
+        staffId,
+        staffName,
+      });
+      return {
+        status: 200,
+        body: {
+          success: true,
+          redeemed: false,
+          tokenType: "membership",
+          message: "Student membership slot verified.",
+          data: buildEnrichedCounterData({
+            rawToken: targetRedemption.tokenCode,
+            subscription,
+            redemption: targetRedemption,
+            messDoc: scannerMess,
+            validWindowLabel: slotEval.validWindowLabel,
+            source,
+          }),
+        },
+      };
+    }
+
+    // GATE 7: Atomic slot redemption
+    const updatedSub = await Subscription.findOneAndUpdate(
+      {
+        _id: subscription._id,
+        messId: scannerMess._id,
+        dailyRedemptions: { $elemMatch: { tokenCode: targetRedemption.tokenCode, status: "pending" } },
+      },
+      {
+        $set: {
+          "dailyRedemptions.$.status": "served",
+          "dailyRedemptions.$.servedAt": new Date(),
+          "dailyRedemptions.$.scannedByStaffName": staffName || "Counter Desk",
+        },
+      },
+      { new: true }
+    );
+
+    if (!updatedSub) {
+      return {
+        status: 409,
+        body: {
+          success: false,
+          reasonCode: "already_redeemed",
+          message: `ALREADY SERVED: Membership slot ${targetRedemption.tokenCode} was just redeemed!`,
+        },
+      };
+    }
+
+    try {
+      await Order.updateOne(
+        { token: targetRedemption.tokenCode, messId: scannerMess._id },
+        {
+          $set: {
+            tokenStatus: "redeemed",
+            redeemedAt: new Date(),
+            scannedByStaffName: staffName || "Counter Desk",
+          },
+        }
+      );
+    } catch {
+      // Non-blocking
+    }
+
+    recordStaffMealRedemption(staffId);
+    deductRecipeStockFromInventory({
+      messId: scannerMess._id,
+      thaliName: targetRedemption.thaliName || subscription.planName,
+      subscriptionId: subscription._id,
+      studentName: subscription.userName,
+    });
+
+    await logQrAudit({
+      messId: scannerMess._id,
+      token: targetRedemption.tokenCode,
+      tokenType: "membership",
+      studentName: subscription.userName,
+      thaliName: targetRedemption.thaliName,
+      thaliCategory: targetRedemption.thaliCategory,
+      outcome: "redeemed",
+      reason: "Membership reservation served.",
+      source,
+      overrideUsed: Boolean(slotEval.overrideApplied),
+      staffId,
+      staffName,
+    });
+
+    return {
+      status: 200,
+      body: {
+        success: true,
+        redeemed: true,
+        tokenType: "membership",
+        message: `Membership meal served to ${subscription.userName}! Tokens left: ${updatedSub.remainingTokens}.`,
+        data: buildEnrichedCounterData({
+          rawToken: targetRedemption.tokenCode,
+          subscription: updatedSub,
+          redemption: { ...targetRedemption.toObject?.() || targetRedemption, status: "served", servedAt: new Date() },
+          messDoc: scannerMess,
+          validWindowLabel: slotEval.validWindowLabel,
+          source,
+        }),
+      },
+    };
+  }
+
+  // Direct PassCode scan with NO advance reservation for today
+  const isAdvanceOnly = scannerMess.advanceBookingConfig?.isAdvanceOnly !== false;
+  if (isAdvanceOnly) {
+    await logQrAudit({
+      messId: scannerMess._id,
+      token: rawToken,
+      tokenType: "membership",
+      studentName: subscription.userName,
+      thaliName: subscription.planName,
+      outcome: "blocked_wrong_slot",
+      reason: `No advance slot locked for today (${todayStr}).`,
+      source,
+      staffId,
+      staffName,
+    });
+    return {
+      status: 400,
+      body: {
+        success: false,
+        reasonCode: "no_advance_slot",
+        tokenType: "membership",
+        message: `No advance meal slot locked for today (${todayStr})! Under Advance Slot Booking rules, passholders must lock their meal slot 1 day prior.`,
+        data: buildEnrichedCounterData({
+          rawToken,
+          subscription,
+          messDoc: scannerMess,
+          source,
+        }),
+      },
+    };
+  }
+
+  // Walk-in fallback when Advance-Only is disabled: enforce max 1 pass scan per shift per day
+  const currentShiftGuess = normalizeShiftKey(payloadMealType) !== "any"
+    ? normalizeShiftKey(payloadMealType)
+    : getNowIST().getHours() < 16
+      ? "lunch"
+      : "dinner";
+
+  const alreadyServedThisShift = (subscription.dailyRedemptions || []).find(
+    (r) => r.date === todayStr && r.status === "served" && normalizeShiftKey(r.mealType) === currentShiftGuess
+  );
+
+  if (alreadyServedThisShift) {
+    await logQrAudit({
+      messId: scannerMess._id,
+      token: rawToken,
+      tokenType: "membership",
+      studentName: subscription.userName,
+      thaliName: subscription.planName,
+      outcome: "blocked_already_redeemed",
+      reason: `Pass already used in ${currentShiftGuess} shift today.`,
+      source,
+      staffId,
+      staffName,
+    });
+    return {
+      status: 409,
+      body: {
+        success: false,
+        reasonCode: "already_redeemed",
+        tokenType: "membership",
+        message: `ALREADY SERVED THIS SHIFT: ${subscription.userName} already redeemed their ${currentShiftGuess.toUpperCase()} meal today.`,
+      },
+    };
+  }
+
+  if (subscription.remainingTokens <= 0) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        reasonCode: "exhausted",
+        tokenType: "membership",
+        message: "Student membership tokens exhausted! Ask student to renew.",
+      },
+    };
+  }
+
+  if (!autoRedeem) {
+    return {
+      status: 200,
+      body: {
+        success: true,
+        redeemed: false,
+        tokenType: "membership",
+        message: "Student membership pass verified.",
+        data: buildEnrichedCounterData({
+          rawToken,
+          subscription,
+          messDoc: scannerMess,
+          source,
+        }),
+      },
+    };
+  }
+
+  const walkInTokenCode = `${rawToken}-${todayStr}-${currentShiftGuess.toUpperCase()}`;
+  const updatedPass = await Subscription.findOneAndUpdate(
+    {
+      _id: subscription._id,
+      messId: scannerMess._id,
+      remainingTokens: { $gt: 0 },
+    },
+    {
+      $inc: { remainingTokens: -1 },
+      $push: {
+        dailyRedemptions: {
+          tokenCode: walkInTokenCode,
+          date: todayStr,
+          mealType: currentShiftGuess,
+          thaliName: `${subscription.planName} Thali`,
+          thaliCategory: subscription.category === "non_veg" ? "Non-Veg" : "Veg",
+          status: "served",
+          redeemedAt: new Date(),
+          servedAt: new Date(),
+          scannedByStaffName: staffName || "Counter Desk",
+        },
+      },
+    },
+    { new: true }
+  );
+
+  if (!updatedPass) {
+    return {
+      status: 400,
+      body: { success: false, message: "Tokens exhausted or pass unavailable." },
+    };
+  }
+
+  if (updatedPass.remainingTokens === 0) {
+    await Subscription.updateOne({ _id: updatedPass._id }, { $set: { status: "exhausted", isCommunityMember: false } });
+    updatedPass.status = "exhausted";
+  }
+
+  recordStaffMealRedemption(staffId);
+  deductRecipeStockFromInventory({
+    messId: scannerMess._id,
+    thaliName: subscription.planName,
+    subscriptionId: subscription._id,
+    studentName: subscription.userName,
+  });
+
+  await logQrAudit({
+    messId: scannerMess._id,
+    token: walkInTokenCode,
+    tokenType: "membership",
+    studentName: subscription.userName,
+    thaliName: subscription.planName,
+    outcome: "redeemed",
+    reason: "Walk-in pass redemption served.",
+    source,
+    staffId,
+    staffName,
+  });
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      redeemed: true,
+      tokenType: "membership",
+      message: `Membership meal served! Tokens remaining: ${updatedPass.remainingTokens}`,
+      data: buildEnrichedCounterData({
+        rawToken,
+        subscription: updatedPass,
+        messDoc: scannerMess,
+        source,
+      }),
+    },
+  };
+};
+
+// @desc    Generate HMAC-SHA256 Signed Short-Lived Dynamic QR Payload for Student Modal
+// @route   POST /api/orders/qr-signature
+exports.generateSignedQr = async (req, res) => {
+  try {
+    const { token, passCode, orderId, subscriptionId } = req.body || {};
+    const rawToken = String(token || passCode || "").toUpperCase().trim();
+
+    if (!rawToken && !orderId && !subscriptionId) {
+      return res.status(400).json({ success: false, message: "Token or booking ID is required." });
+    }
+
+    let order = null;
+    if (orderId && mongoose.Types.ObjectId.isValid(orderId)) {
+      order = await Order.findById(orderId);
+    }
+    if (!order && rawToken) {
+      order = await Order.findOne({ token: rawToken });
+    }
+
+    let subscription = null;
+    if (subscriptionId && mongoose.Types.ObjectId.isValid(subscriptionId)) {
+      subscription = await Subscription.findById(subscriptionId).populate("messId");
+    }
+    if (!subscription && rawToken) {
+      subscription = await Subscription.findOne({
+        $or: [{ "dailyRedemptions.tokenCode": rawToken }, { passCode: rawToken }],
+      }).populate("messId");
+    }
+
+    if (!order && !subscription) {
+      return res.status(404).json({ success: false, message: "Active ticket or membership not found." });
+    }
+
+    if (order) {
+      const mess = await Mess.findById(order.messId);
+      const slotEval = validateMealTimeSlotWindow({
+        mess,
+        bookingDate: order.bookingDate,
+        mealType: order.mealType,
+        timeSlot: order.timeSlot,
+      });
+
+      const signed = signQrPayload({
+        token: order.token,
+        tokenType: order.bookingType === "membership_token" ? "membership" : "per_plate",
+        messId: order.messId,
+        userId: order.userId,
+        mealType: order.mealType,
+        bookingDate: order.bookingDate,
+        timeSlot: order.timeSlot,
+      });
+
+      return res.status(200).json({
+        success: true,
+        payload: signed,
+        meta: {
+          thaliName: order.thaliName || "Standard Daily Thali",
+          thaliCategory: order.thaliCategory || "Veg",
+          timeSlot: order.timeSlot || "",
+          validWindowLabel: slotEval.validWindowLabel,
+          isCurrentlyInWindow: slotEval.valid,
+          windowStatusMessage: slotEval.valid ? "Valid for active meal window" : slotEval.message,
+          bookingDate: order.bookingDate,
+          tokenStatus: order.tokenStatus,
+          paymentStatus: order.paymentStatus,
+          phoneLast4: formatPhoneLast4(order.userPhone),
+          messName: order.messName,
+        },
+      });
+    }
+
+    const effectiveToken = rawToken || subscription.passCode;
+    const redemption = (subscription.dailyRedemptions || []).find((r) => r.tokenCode === effectiveToken);
+    const messDoc = subscription.messId?._id ? subscription.messId : await Mess.findById(subscription.messId);
+    const bookingDate = redemption?.date || formatDate(getNowIST());
+    const mealType = redemption?.mealType || "Membership Pass";
+    const timeSlot = redemption?.timeSlot || "";
+
+    const slotEval = validateMealTimeSlotWindow({
+      mess: messDoc,
+      bookingDate,
+      mealType,
+      timeSlot,
+    });
+
+    const signed = signQrPayload({
+      token: effectiveToken,
+      tokenType: "membership",
+      messId: messDoc?._id || subscription.messId,
+      userId: subscription.userId,
+      mealType,
+      bookingDate,
+      timeSlot,
+    });
+
+    return res.status(200).json({
+      success: true,
+      payload: signed,
+      meta: {
+        thaliName: redemption?.thaliName || `${subscription.planName} Thali`,
+        thaliCategory: redemption?.thaliCategory || (subscription.category === "non_veg" ? "Non-Veg" : "Veg"),
+        timeSlot,
+        validWindowLabel: slotEval.validWindowLabel,
+        isCurrentlyInWindow: slotEval.valid,
+        windowStatusMessage: slotEval.valid ? "Valid for active meal window" : slotEval.message,
+        bookingDate,
+        tokenStatus: redemption?.status || subscription.status,
+        paymentStatus: "paid",
+        phoneLast4: formatPhoneLast4(subscription.userPhone),
+        messName: messDoc?.name || "Messta Partner Mess",
+        remainingTokens: subscription.remainingTokens,
+        totalTokens: subscription.totalTokens,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Error signing dynamic QR payload.",
+      error: error.message,
+    });
+  }
+};
+
+// @desc    Get Recent QR Security & Counter Scan Audit Logs for a Mess
+// @route   GET /api/orders/scan-audit/:messId
+exports.getQrScanAudit = async (req, res) => {
+  try {
+    const { messId } = req.params;
+    if (!messId || !mongoose.Types.ObjectId.isValid(messId)) {
+      return res.status(400).json({ success: false, message: "Valid messId is required." });
+    }
+
+    const logs = await QrScanAudit.find({ messId }).sort({ createdAt: -1 }).limit(25);
+    const blockedCount = logs.filter((l) => String(l.outcome).startsWith("blocked_")).length;
+
+    return res.status(200).json({
+      success: true,
+      blockedCount,
+      data: logs,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch QR audit logs.",
+      error: error.message,
+    });
+  }
+};
+
+// @desc    Counter Scanner: Redeem/Mark Meal as Served (7-Gate Protected)
+// @route   PUT /api/orders/token/:token/redeem
+exports.redeemToken = async (req, res) => {
+  try {
+    const rawToken = String(req.params.token || "").toUpperCase().trim();
+    const {
+      scannerMessId,
+      ownerEmail,
+      ownerUid,
+      isSuperAdmin,
+      allowSlotOverride,
+      source,
+      staffId,
+      staffName,
+      shift,
+    } = req.body || {};
+
+    const authCheck = await authorizeMessScanner({
+      scannerMessId,
+      ownerEmail,
+      ownerUid,
+      isSuperAdmin,
+    });
+    if (!authCheck.ok) {
+      return res.status(authCheck.status).json({ success: false, message: authCheck.message });
+    }
+
+    const result = await verifyAndProcessCounterToken({
+      rawToken,
+      scannerMess: authCheck.mess,
+      autoRedeem: true,
+      allowSlotOverride: Boolean(allowSlotOverride),
+      source: source || "manual_code",
+      staffId,
+      staffName,
+      shift,
+    });
+
+    return res.status(result.status).json(result.body);
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -689,12 +1614,23 @@ exports.getMessOrders = async (req, res) => {
   }
 };
 
-// @desc    Intelligent Dual QR Scanner: Verifies and optionally auto-redeems dynamic QR codes (Order or Membership)
+// @desc    Intelligent Dual QR Scanner: 7-Gate Protected Verification & Optional Atomic Auto-Redeem
 // @route   POST /api/orders/scan-qr
-// @access  Public / Owner Counter
 exports.scanQrCode = async (req, res) => {
   try {
-    const { qrPayload, autoRedeem, staffId, staffName, shift } = req.body;
+    const {
+      qrPayload,
+      autoRedeem,
+      allowSlotOverride,
+      scannerMessId,
+      ownerEmail,
+      ownerUid,
+      isSuperAdmin,
+      source,
+      staffId,
+      staffName,
+      shift,
+    } = req.body || {};
 
     if (!qrPayload) {
       return res.status(400).json({
@@ -702,6 +1638,21 @@ exports.scanQrCode = async (req, res) => {
         message: "No QR code payload provided.",
       });
     }
+
+    // GATE 1: Verify counter scanner authority & mess identity
+    const authCheck = await authorizeMessScanner({
+      scannerMessId,
+      ownerEmail,
+      ownerUid,
+      isSuperAdmin,
+    });
+    if (!authCheck.ok) {
+      return res.status(authCheck.status).json({
+        success: false,
+        message: authCheck.message,
+      });
+    }
+    const scannerMess = authCheck.mess;
 
     let rawToken = "";
     let payloadObj = null;
@@ -711,16 +1662,23 @@ exports.scanQrCode = async (req, res) => {
       rawToken = qrPayload.token || qrPayload.passCode || qrPayload.tokenCode || "";
     } else {
       const trimmed = String(qrPayload).trim();
-      try {
-        payloadObj = JSON.parse(trimmed);
-        rawToken = payloadObj.token || payloadObj.passCode || payloadObj.tokenCode || "";
-      } catch {
-        rawToken = trimmed.toUpperCase();
+      if (trimmed.startsWith("{")) {
+        try {
+          payloadObj = JSON.parse(trimmed);
+          rawToken = payloadObj.token || payloadObj.passCode || payloadObj.tokenCode || "";
+        } catch {
+          return res.status(400).json({
+            success: false,
+            reasonCode: "invalid_qr",
+            message: "Malformed QR code payload. Ask student to refresh their Messta app.",
+          });
+        }
+      } else {
+        rawToken = trimmed;
       }
     }
 
     rawToken = String(rawToken).toUpperCase().trim();
-
     if (!rawToken) {
       return res.status(400).json({
         success: false,
@@ -728,346 +1686,70 @@ exports.scanQrCode = async (req, res) => {
       });
     }
 
-    // 1. Search in single-meal Orders
-    const order = await Order.findOne({ token: rawToken });
-    if (order) {
-      const todayStr = formatDate(getNowIST());
+    const effectiveSource = source || (payloadObj ? "qr_camera" : "manual_code");
 
-      // Advance Slot Validation: Ensure meal is scheduled for today
-      if (order.bookingDate) {
-        if (order.bookingDate > todayStr) {
-          return res.status(400).json({
-            success: false,
-            message: `Seat locked for TOMORROW (${order.bookingDate})! Under Advance Slot Booking policy, this meal can only be served tomorrow.`,
-            tokenType: "per_plate",
-            data: order,
-          });
-        }
-        if (order.bookingDate < todayStr) {
-          return res.status(400).json({
-            success: false,
-            message: `Meal reservation was scheduled for ${order.bookingDate} and has expired.`,
-            tokenType: "per_plate",
-            data: order,
-          });
-        }
-      }
-
-      if (autoRedeem) {
-        if (order.tokenStatus === "redeemed") {
-          return res.status(400).json({
-            success: false,
-            message: `Ticket ${rawToken} was ALREADY redeemed!`,
-            tokenType: "per_plate",
-            data: order,
-          });
-        }
-        if (order.tokenStatus === "locked" || order.paymentStatus === "pending_verification") {
-          return res.status(400).json({
-            success: false,
-            message: `⚠️ PAYMENT PENDING: Token is LOCKED (UTR: ${order.utrNumber || "N/A"}). Please approve the UPI reference on Counter Desk before serving meal.`,
-            tokenType: "per_plate",
-            data: order,
-          });
-        }
-        if (order.tokenStatus === "cancelled" || order.paymentStatus === "failed") {
-          return res.status(400).json({
-            success: false,
-            message: "❌ CANCELLED: This meal reservation was cancelled or payment failed. Do not serve meal.",
-            tokenType: "per_plate",
-            data: order,
-          });
-        }
-        if (order.paymentStatus !== "paid") {
-          return res.status(400).json({
-            success: false,
-            message: "Cannot redeem meal: Payment status is not completed.",
-            tokenType: "per_plate",
-            data: order,
-          });
-        }
-
-        order.tokenStatus = "redeemed";
-        order.redeemedAt = new Date();
-        if (staffId && mongoose.Types.ObjectId.isValid(staffId)) {
-          order.scannedByStaffId = staffId;
-        }
-        if (staffName) {
-          order.scannedByStaffName = staffName;
-        }
-        if (shift) {
-          order.scannedShift = shift;
-        }
-        await order.save();
-
-        // Attribute accountability to staff
-        recordStaffMealRedemption(staffId);
-
-        // Synchronize with Subscription if it was booked with a membership token
-        try {
-          await Subscription.updateOne(
-            { "dailyRedemptions.tokenCode": rawToken },
-            {
-              $set: {
-                "dailyRedemptions.$.status": "served",
-                "dailyRedemptions.$.servedAt": new Date(),
-                "dailyRedemptions.$.scannedByStaffName": staffName || "Counter Desk",
-              },
-            }
-          );
-        } catch {}
-
-        // Automated Inventory Deduction on meal served
-        deductRecipeStockFromInventory({
-          messId: order.messId,
-          thaliName: order.thaliName,
-          orderId: order._id,
-          studentName: order.userName,
-        });
-
-        return res.status(200).json({
-          success: true,
-          redeemed: true,
-          tokenType: "per_plate",
-          message: `Ticket ${rawToken} verified & marked as redeemed! Meal served.`,
-          data: {
-            token: order.token,
-            tokenStatus: "redeemed",
-            paymentStatus: order.paymentStatus,
-            customerName: order.userName,
-            customerEmail: order.userEmail,
-            mealType: order.mealType,
-            bookingDate: order.bookingDate,
-            amount: order.amount,
-            messId: order.messId,
-            messName: order.messName,
-            utrNumber: order.utrNumber,
-            paymentMethod: order.paymentMethod,
-            scannedByStaffName: order.scannedByStaffName,
-            scannedShift: order.scannedShift,
-          },
-        });
-      }
-
-      const isLocked = order.tokenStatus === "locked" || order.paymentStatus === "pending_verification";
-
-      return res.status(200).json({
-        success: true,
-        redeemed: false,
-        tokenType: "per_plate",
-        message: isLocked
-          ? "⚠️ Token Locked: Payment pending counter staff approval."
-          : "Single-plate meal ticket verified.",
-        data: {
-          token: order.token,
-          tokenStatus: order.tokenStatus,
-          paymentStatus: order.paymentStatus,
-          customerName: order.userName,
-          customerEmail: order.userEmail,
-          mealType: order.mealType,
-          bookingDate: order.bookingDate,
-          amount: order.amount,
-          messId: order.messId,
-          messName: order.messName,
-          utrNumber: order.utrNumber,
-          paymentMethod: order.paymentMethod,
-          rejectionReason: order.rejectionReason,
-        },
-      });
-    }
-
-    // 2. Search in student Subscriptions (Daily slot token or passCode)
-    const subscription = await Subscription.findOne({
-      $or: [
-        { "dailyRedemptions.tokenCode": rawToken },
-        { passCode: rawToken },
-      ],
-    }).populate("messId");
-
-    if (subscription) {
-      const todayStr = formatDate(getNowIST());
-      const redemption = subscription.dailyRedemptions.find(
-        (r) => r.tokenCode === rawToken
-      );
-
-      if (redemption && redemption.date) {
-        if (redemption.date > todayStr) {
-          return res.status(400).json({
-            success: false,
-            message: `Membership seat reservation is locked for TOMORROW (${redemption.date})! It can only be served tomorrow.`,
-            tokenType: "membership",
-            data: subscription,
-          });
-        }
-        if (redemption.date < todayStr) {
-          return res.status(400).json({
-            success: false,
-            message: `This membership meal reservation was scheduled for ${redemption.date} and has expired.`,
-            tokenType: "membership",
-            data: subscription,
-          });
-        }
-      }
-
-      if (autoRedeem) {
-        if (redemption) {
-          if (redemption.status === "served") {
-            return res.status(400).json({
-              success: false,
-              message: `Membership meal slot ${rawToken} was ALREADY marked as served!`,
-              tokenType: "membership",
-              data: subscription,
-            });
-          }
-          redemption.status = "served";
-          redemption.servedAt = new Date();
-          if (staffName) redemption.scannedByStaffName = staffName;
-
-          // Sync companion Order
-          try {
-            await Order.updateOne(
-              { token: rawToken },
-              {
-                $set: {
-                  tokenStatus: "redeemed",
-                  redeemedAt: new Date(),
-                  scannedByStaffName: staffName || "Counter Desk",
-                },
-              }
-            );
-          } catch {}
-        } else {
-          // Direct passCode scanned:
-          // Check if student locked a slot for today
-          const todayReservation = (subscription.dailyRedemptions || []).find(
-            (r) => r.date === todayStr && r.status === "pending"
-          );
-
-          if (todayReservation) {
-            todayReservation.status = "served";
-            todayReservation.servedAt = new Date();
-            if (staffName) todayReservation.scannedByStaffName = staffName;
-            try {
-              await Order.updateOne(
-                { token: todayReservation.tokenCode },
-                {
-                  $set: {
-                    tokenStatus: "redeemed",
-                    redeemedAt: new Date(),
-                    scannedByStaffName: staffName || "Counter Desk",
-                  },
-                }
-              );
-            } catch {}
-          } else {
-            const isAdvanceOnly = subscription.messId?.advanceBookingConfig?.isAdvanceOnly !== false;
-            if (isAdvanceOnly) {
-              return res.status(400).json({
-                success: false,
-                message: `No advance meal slot locked for today (${todayStr})! Under Messta Advance Slot Booking rules, monthly passholders must lock their slot 1 day prior. Same-day walk-in is blocked to prevent kitchen rationing shortages.`,
-                tokenType: "membership",
-                data: subscription,
-              });
-            }
-
-            if (subscription.remainingTokens <= 0) {
-              subscription.status = "exhausted";
-              subscription.isCommunityMember = false;
-              await subscription.save();
-              return res.status(400).json({
-                success: false,
-                message: "Student tokens exhausted! Please ask student to renew plan.",
-                tokenType: "membership",
-                data: subscription,
-              });
-            }
-
-            subscription.remainingTokens = Math.max(0, subscription.remainingTokens - 1);
-            subscription.dailyRedemptions.push({
-              tokenCode: rawToken,
-              date: todayStr,
-              mealType: payloadObj?.mealType || "counter_instant",
-              status: "served",
-              redeemedAt: new Date(),
-              servedAt: new Date(),
-              scannedByStaffName: staffName || "Counter Desk",
-            });
-            if (subscription.remainingTokens === 0) {
-              subscription.status = "exhausted";
-              subscription.isCommunityMember = false;
-            }
-          }
-        }
-
-        await subscription.save();
-
-        // Attribute accountability to staff
-        recordStaffMealRedemption(staffId);
-
-        // Automated Inventory Deduction on subscription meal served
-        deductRecipeStockFromInventory({
-          messId: subscription.messId?._id || subscription.messId,
-          thaliName: redemption ? redemption.thaliName : subscription.planName,
-          subscriptionId: subscription._id,
-          studentName: subscription.userName,
-        });
-
-        return res.status(200).json({
-          success: true,
-          redeemed: true,
-          tokenType: "membership",
-          message: `Membership meal served! 1 token deducted (${subscription.remainingTokens} remaining).`,
-          data: {
-            token: rawToken,
-            tokenStatus: "served",
-            paymentStatus: "paid",
-            customerName: subscription.userName,
-            customerEmail: subscription.userEmail,
-            customerPhone: subscription.userPhone,
-            mealType: redemption ? redemption.mealType : (payloadObj?.mealType || "Daily Slot"),
-            bookingDate: redemption ? redemption.date : todayStr,
-            planName: subscription.planName,
-            category: subscription.category,
-            frequency: subscription.frequency,
-            remainingTokens: subscription.remainingTokens,
-            totalTokens: subscription.totalTokens,
-            subscriptionId: subscription._id,
-            messId: subscription.messId?._id || subscription.messId,
-            messName: subscription.messId?.name || "Messta Outlet",
-          },
-        });
-      }
-
-      return res.status(200).json({
-        success: true,
-        redeemed: false,
-        tokenType: "membership",
-        message: "Student membership pass verified.",
-        data: {
+    // GATES 2 & 3: If a structured QR payload was scanned by camera, enforce HMAC-SHA256 & freshness!
+    if (payloadObj) {
+      const sigCheck = verifyQrSignature(payloadObj);
+      if (!sigCheck.valid) {
+        const auditOutcome =
+          sigCheck.reasonCode === "expired_qr" ? "blocked_expired_qr" : "blocked_fake_signature";
+        await logQrAudit({
+          messId: scannerMess._id,
           token: rawToken,
-          tokenStatus: redemption ? redemption.status : "active",
-          paymentStatus: "paid",
-          customerName: subscription.userName,
-          customerEmail: subscription.userEmail,
-          customerPhone: subscription.userPhone,
-          mealType: redemption ? redemption.mealType : "Daily Pass",
-          bookingDate: redemption ? redemption.date : todayStr,
-          planName: subscription.planName,
-          category: subscription.category,
-          frequency: subscription.frequency,
-          remainingTokens: subscription.remainingTokens,
-          totalTokens: subscription.totalTokens,
-          subscriptionId: subscription._id,
-          messId: subscription.messId?._id || subscription.messId,
-          messName: subscription.messId?.name || "Messta Outlet",
-        },
-      });
+          tokenType: payloadObj.tokenType === "membership" ? "membership" : "per_plate",
+          outcome: auditOutcome,
+          reason: sigCheck.message,
+          source: effectiveSource,
+          staffId,
+          staffName,
+        });
+        return res.status(400).json({
+          success: false,
+          reasonCode: sigCheck.reasonCode,
+          message: sigCheck.message,
+        });
+      }
+
+      // Cross-check QR embedded messId early before even touching DB if it obviously belongs elsewhere
+      if (payloadObj.messId && String(payloadObj.messId) !== String(scannerMess._id)) {
+        // Still look up mess name if helpful, without mutating token
+        const targetMess = mongoose.Types.ObjectId.isValid(payloadObj.messId)
+          ? await Mess.findById(payloadObj.messId).select("name")
+          : null;
+        await logQrAudit({
+          messId: scannerMess._id,
+          actualTokenMessId: targetMess?._id || null,
+          token: rawToken,
+          tokenType: payloadObj.tokenType === "membership" ? "membership" : "per_plate",
+          outcome: "blocked_wrong_mess",
+          reason: `QR embedded messId belongs to ${targetMess?.name || "another mess"}.`,
+          source: effectiveSource,
+          staffId,
+          staffName,
+        });
+        return res.status(403).json({
+          success: false,
+          reasonCode: "wrong_mess",
+          message: `WRONG OUTLET: This QR belongs to "${targetMess?.name || "another mess"}", NOT "${scannerMess.name}". Token was NOT consumed.`,
+        });
+      }
     }
 
-    return res.status(404).json({
-      success: false,
-      message: `Token code '${rawToken}' not found in active bookings or student memberships.`,
+    // GATES 4, 5, 6, 7: DB lookup, Mess check, Meal Slot Time check, Payment & Atomic Single-Use Lock
+    const result = await verifyAndProcessCounterToken({
+      rawToken,
+      scannerMess,
+      autoRedeem: Boolean(autoRedeem),
+      allowSlotOverride: Boolean(allowSlotOverride),
+      source: effectiveSource,
+      staffId,
+      staffName,
+      shift,
+      payloadMealType: payloadObj?.mealType || "",
     });
+
+    return res.status(result.status).json(result.body);
   } catch (error) {
     return res.status(500).json({
       success: false,

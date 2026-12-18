@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import DynamicQRModal from "../components/DynamicQRModal";
 import PhoneVerificationModal from "../components/PhoneVerificationModal";
-import { shareTicketToWhatsApp, downloadOfflineTicketImage } from "../utils/ticketDownloader";
 import {
   isPushNotificationSupported,
   registerPushSubscription,
@@ -309,6 +308,7 @@ export default function UserProfile() {
                                 mealType: token.mealType,
                                 timeSlot: effectiveTimeSlot,
                                 thaliName: token.thaliName || "Standard Daily Thali",
+                                thaliCategory: token.thaliCategory || "Veg",
                                 bookingDate: token.bookingDate,
                                 amount: token.amount,
                                 tokenStatus: token.tokenStatus,
@@ -318,46 +318,8 @@ export default function UserProfile() {
                           }
                           className="w-full py-2.5 bg-orange-600 hover:bg-orange-700 active:scale-98 text-white text-xs font-bold rounded-xl transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          <span>Show QR Code</span>
+                          <span>Show Live Signed QR</span>
                         </button>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              shareTicketToWhatsApp({
-                                messName: token.messName,
-                                thaliName: token.thaliName,
-                                mealType: token.mealType,
-                                timeSlot: effectiveTimeSlot,
-                                bookingDate: token.bookingDate,
-                                token: token.token,
-                                amount: token.amount,
-                              })
-                            }
-                            className="flex-1 py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
-                          >
-                            <span>Share to WhatsApp</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadOfflineTicketImage({
-                                messName: token.messName,
-                                thaliName: token.thaliName,
-                                mealType: token.mealType,
-                                timeSlot: effectiveTimeSlot,
-                                bookingDate: token.bookingDate,
-                                token: token.token,
-                                amount: token.amount,
-                              })
-                            }
-                            className="flex-1 py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
-                          >
-                            <span>Save Offline</span>
-                          </button>
-                        </div>
                       </div>
 
                       <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
