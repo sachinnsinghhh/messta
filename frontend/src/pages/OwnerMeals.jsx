@@ -1285,27 +1285,23 @@ export default function OwnerMeals() {
                   No membership plans yet — using standalone rate (₹{benchmarkDetails.formulaSellingPrice}).
                 </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {publishedPlans.map((plan) => {
                     const isSelected = isPlanSelected(plan);
-                    const perToken = Math.round(((Number(plan.price) || 3000) / (Number(plan.totalTokens) || 60)) * 10) / 10;
                     return (
                       <button
                         key={plan._id}
                         type="button"
                         onClick={() => togglePlanEligibility(plan)}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           isSelected
                             ? "bg-orange-50/70 border-orange-500 text-stone-900"
                             : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-white"
                         }`}
                       >
-                        <div className="min-w-0 flex-1">
-                          <span className="text-xs font-bold block truncate">{plan.planName}</span>
-                          <span className="text-xs text-stone-500 block">
-                            ₹{plan.price} • ₹{perToken}/token
-                          </span>
-                        </div>
+                        <span className="text-xs sm:text-sm font-semibold block truncate flex-1">
+                          {plan.planName}
+                        </span>
                         <span className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
                           isSelected ? "bg-orange-600 text-white" : "bg-stone-200 text-stone-500"
                         }`}>
@@ -1316,24 +1312,12 @@ export default function OwnerMeals() {
                   })}
                 </div>
               )}
-
-              <div className="flex items-center justify-between text-xs pt-1 text-stone-600">
-                <span>
-                  Plate Price:{" "}
-                  <strong className="text-orange-600 text-sm font-bold">
-                    ₹{benchmarkDetails.formulaSellingPrice}
-                  </strong>
-                </span>
-                <span className="text-emerald-700 font-medium">
-                  🔒 {benchmarkDetails.includedPlansCount > 0 ? `Base ₹${benchmarkDetails.baseCostPerToken} × 1.3` : "Standard"}
-                </span>
-              </div>
             </div>
 
             {/* MEAL WINDOW (Both Lunch & Dinner by default) */}
-            <div className="space-y-1.5 pt-1 border-t border-stone-100">
-              <label className="block text-[11px] font-bold uppercase text-stone-500 tracking-wider">
-                Serving Time Window
+            <div className="space-y-1.5 pt-2 border-t border-stone-100">
+              <label className="block text-xs font-semibold text-stone-700">
+                Serving Time
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {[
@@ -1364,18 +1348,15 @@ export default function OwnerMeals() {
                 type="button"
                 onClick={handlePublishThali}
                 disabled={loading}
-                className="w-full py-4 bg-orange-600 hover:bg-orange-700 active:scale-[0.98] text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-md shadow-orange-600/20 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-3.5 sm:py-4 bg-orange-600 hover:bg-orange-700 active:scale-[0.98] text-white font-bold text-sm sm:text-base rounded-2xl shadow-sm transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {loading ? (
                   <>
                     <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                    <span>Publishing Live...</span>
+                    <span>Publishing...</span>
                   </>
                 ) : (
-                  <>
-                    <span>🚀</span>
-                    <span>Publish {thaliName || "Thali"} (₹{benchmarkDetails.formulaSellingPrice})</span>
-                  </>
+                  <span>Publish Thali • ₹{benchmarkDetails.formulaSellingPrice}</span>
                 )}
               </button>
             </div>
