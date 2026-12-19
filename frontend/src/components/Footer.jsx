@@ -23,7 +23,7 @@ export default function Footer() {
               Messta connects college students in Pune with verified daily mess canteens. Discover menus, book meal passes, and enjoy homestyle food without long lines.
             </p>
             <p className="text-[11px] text-[var(--text-muted)]">
-              © {new Date().getFullYear()} Messta Digital Food Network. All prices in INR (₹).
+              © {new Date().getFullYear()} MESSTA (Proprietor: Sachin Manoj Kumar Singh) • UDYAM-MH-33-0854037 • Prices in INR (₹)
             </p>
           </div>
 
@@ -105,7 +105,7 @@ export default function Footer() {
             </Link>
           </div>
           <p className="text-[10px] text-[var(--text-muted)]">
-            © {new Date().getFullYear()} Messta Digital Food Network
+            © {new Date().getFullYear()} MESSTA • UDYAM-MH-33-0854037
           </p>
         </div>
       </div>
