@@ -6,6 +6,7 @@ const Mess = require("../models/mess");
 const MessPlan = require("../models/MessPlan");
 const AdminProfile = require("../models/AdminProfile");
 const { creditPartnerWallet } = require("./walletcontroller");
+const { resolveAuthoritativeThaliPrice } = require("./ordercontroller");
 const { sendInstantBookingPush } = require("./notificationController");
 const {
   calculateMembershipPricing,
@@ -39,122 +40,142 @@ const getPhonePeConfig = () => {
   };
 };
 
-// Helper: Finalize payment success (called by webhook or status check)
-const finalizePaymentSuccess = async ({ merchantTransactionId, paymentId, utrNumber, provider = "phonepe" }) => {
-  // 1. Check if it's a Per-Plate Order
-  const order = await Order.findOne({ razorpayOrderId: merchantTransactionId });
+// Helper: Finalize payment success atomically (called by webhook or status check)
+const finalizePaymentSuccess = async ({ merchantTransactionId, paymentId, utrNumber }) => {
+  // 1. Check if it's a Per-Plate Order (atomic claim prevents double-credit on duplicate webhooks)
+  const existingOrder = await Order.findOne({ razorpayOrderId: merchantTransactionId });
 
-  if (order) {
-    if (order.paymentStatus === "paid") {
-      return { success: true, alreadyPaid: true, type: "per_plate", order };
+  if (existingOrder) {
+    if (existingOrder.paymentStatus === "paid") {
+      return { success: true, alreadyPaid: true, type: "per_plate", order: existingOrder };
     }
 
-    order.paymentStatus = "paid";
-    order.tokenStatus = "active";
-    order.paymentMethod = "phonepe_upi";
-    order.razorpayPaymentId = paymentId || `PH_${merchantTransactionId}`;
-    order.utrNumber = utrNumber || (paymentId ? String(paymentId).slice(-12) : null);
-    order.verifiedAt = new Date();
-    order.verifiedBy = "PhonePe PG (Auto Webhook)";
-    await order.save();
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: existingOrder._id, paymentStatus: { $ne: "paid" } },
+      {
+        $set: {
+          paymentStatus: "paid",
+          tokenStatus: "active",
+          paymentMethod: "phonepe_upi",
+          razorpayPaymentId: paymentId || `PH_${merchantTransactionId}`,
+          utrNumber: utrNumber || (paymentId ? String(paymentId).slice(-12) : null),
+          verifiedAt: new Date(),
+          verifiedBy: "PhonePe PG (Auto Webhook)",
+        },
+      },
+      { new: true }
+    );
+
+    if (!updatedOrder) {
+      return { success: true, alreadyPaid: true, type: "per_plate", order: existingOrder };
+    }
 
     // Trigger instant lockscreen push notification to student
     sendInstantBookingPush({
-      userId: order.userId,
-      messName: order.messName,
-      mealType: order.mealType,
-      token: order.token,
+      userId: updatedOrder.userId,
+      messName: updatedOrder.messName,
+      mealType: updatedOrder.mealType,
+      token: updatedOrder.token,
     }).catch(() => {});
 
-    // Decrement available slots on mess
-    const slotKey = order.mealType === "lunch" ? "availableSlots.lunch" : "availableSlots.dinner";
-    await Mess.findByIdAndUpdate(order.messId, { $inc: { [slotKey]: -1 } }).catch(() => {});
+    // Atomically decrement available slots without going negative
+    const slotKey = updatedOrder.mealType === "lunch" ? "availableSlots.lunch" : "availableSlots.dinner";
+    await Mess.findOneAndUpdate(
+      { _id: updatedOrder.messId, [slotKey]: { $gt: 0 } },
+      { $inc: { [slotKey]: -1 } }
+    ).catch(() => {});
 
     // Escrow ledger automatic split (95% to Mess Owner, 5% to Messta Platform)
     try {
-      const commAmt = Math.round(Number(order.amount) * 0.05 * 100) / 100;
+      const commAmt = Math.round(Number(updatedOrder.amount) * 0.05 * 100) / 100;
       await creditPartnerWallet({
-        messId: order.messId,
-        grossAmount: order.amount,
-        platePrice: order.amount,
+        messId: updatedOrder.messId,
+        grossAmount: updatedOrder.amount,
+        platePrice: updatedOrder.amount,
         commissionType: "per_plate",
         source: "per_plate_booking",
-        title: `${order.userName || "Student"} - ${order.mealType?.toUpperCase() || "Meal"} Plate`,
-        description: `Student paid ₹${order.amount} via PhonePe UPI. Messta commission: ₹${commAmt} (5% platform fee). Credited ₹${order.amount - commAmt} (95%) to mess partner wallet.`,
-        studentName: order.userName || order.userEmail || "Student",
-        orderId: order.token || `ORD_${order._id.toString().slice(-6)}`,
+        title: `${updatedOrder.userName || "Student"} - ${updatedOrder.mealType?.toUpperCase() || "Meal"} Plate`,
+        description: `Student paid ₹${updatedOrder.amount} via PhonePe UPI. Messta commission: ₹${commAmt} (5% platform fee). Credited ₹${updatedOrder.amount - commAmt} (95%) to mess partner wallet.`,
+        studentName: updatedOrder.userName || updatedOrder.userEmail || "Student",
+        orderId: updatedOrder.token || `ORD_${updatedOrder._id.toString().slice(-6)}`,
         paymentMethod: "phonepe_upi",
       });
     } catch (wErr) {
       console.warn("Wallet split notice during PhonePe order confirmation:", wErr.message);
     }
 
-    return { success: true, type: "per_plate", order };
+    return { success: true, type: "per_plate", order: updatedOrder };
   }
 
-  // 2. Check if it's a Membership Pass Subscription
-  const sub = await Subscription.findOne({
+  // 2. Check if it's a Membership Pass Subscription (atomic claim)
+  const existingSub = await Subscription.findOne({
     $or: [
       { merchantTransactionId },
       { passCode: merchantTransactionId },
     ],
   });
 
-  if (sub) {
-    if (sub.paymentStatus === "paid" && sub.status === "active") {
-      return { success: true, alreadyPaid: true, type: "membership_pass", subscription: sub };
+  if (existingSub) {
+    if (existingSub.paymentStatus === "paid" && existingSub.status === "active") {
+      return { success: true, alreadyPaid: true, type: "membership_pass", subscription: existingSub };
     }
 
-    sub.paymentStatus = "paid";
-    sub.status = "active";
-    await sub.save();
+    const updatedSub = await Subscription.findOneAndUpdate(
+      { _id: existingSub._id, paymentStatus: { $ne: "paid" } },
+      { $set: { paymentStatus: "paid", status: "active" } },
+      { new: true }
+    );
+
+    if (!updatedSub) {
+      return { success: true, alreadyPaid: true, type: "membership_pass", subscription: existingSub };
+    }
 
     // Trigger instant lockscreen push notification to student
     sendInstantBookingPush({
-      userId: sub.userId,
-      messName: sub.userName || "Your Mess",
-      mealType: sub.planName || "Monthly Pass",
-      token: sub.passCode,
+      userId: updatedSub.userId,
+      messName: updatedSub.userName || "Your Mess",
+      mealType: updatedSub.planName || "Monthly Pass",
+      token: updatedSub.passCode,
     }).catch(() => {});
 
     // Escrow ledger automatic split (100% of Base Mess Plan to Mess Partner, 11.5% rounded up commission to Messta)
     try {
       let pricing;
-      if (sub.planId) {
-        const planDoc = await MessPlan.findById(sub.planId);
+      if (updatedSub.planId) {
+        const planDoc = await MessPlan.findById(updatedSub.planId);
         if (planDoc?.price) {
           pricing = calculateMembershipPricing(planDoc.price);
         }
       }
-      if (!pricing && sub.amountPaid) {
-        pricing = deriveMembershipFromTotal(sub.amountPaid);
+      if (!pricing && updatedSub.amountPaid) {
+        pricing = deriveMembershipFromTotal(updatedSub.amountPaid);
       }
       if (!pricing) {
         pricing = calculateMembershipPricing(1700);
       }
 
       const { basePrice: baseMessPrice, commission, totalPrice: totalCollected } = pricing;
-      const passTokens = Number(sub.totalTokens) || 30;
+      const passTokens = Number(updatedSub.totalTokens) || 30;
 
       await creditPartnerWallet({
-        messId: sub.messId,
+        messId: updatedSub.messId,
         grossAmount: totalCollected,
         baseAmount: baseMessPrice,
         commissionAmount: commission,
         commissionType: "membership",
         source: "membership_pass",
         tokens: passTokens,
-        title: `${sub.userName || "Student"} - ${sub.planName || "Monthly Pass"}`,
+        title: `${updatedSub.userName || "Student"} - ${updatedSub.planName || "Monthly Pass"}`,
         description: `Student paid ₹${totalCollected} via PhonePe UPI (Base Mess Rate ₹${baseMessPrice} + 11.5% Messta commission ₹${commission}). Credited ₹${baseMessPrice} (100% of mess rate) to mess partner wallet.`,
-        studentName: sub.userName || sub.userEmail || "Student",
-        orderId: sub.passCode,
+        studentName: updatedSub.userName || updatedSub.userEmail || "Student",
+        orderId: updatedSub.passCode,
         paymentMethod: "phonepe_upi",
       });
     } catch (wErr) {
       console.warn("Wallet split notice during PhonePe subscription confirmation:", wErr.message);
     }
 
-    return { success: true, type: "membership_pass", subscription: sub };
+    return { success: true, type: "membership_pass", subscription: updatedSub };
   }
 
   return { success: false, message: "Order or Subscription not found for transaction: " + merchantTransactionId };
@@ -168,7 +189,6 @@ exports.initiatePayment = async (req, res) => {
     const {
       bookingType = "per_plate", // "per_plate" | "membership_pass"
       messId,
-      amount,
       userId,
       userName,
       userEmail,
@@ -176,22 +196,18 @@ exports.initiatePayment = async (req, res) => {
       // For Per-Plate:
       mealType,
       timeSlot,
+      thaliId,
       thaliName,
       thaliCategory,
       bookingDate,
       // For Membership Pass:
       planId,
-      planName,
-      category,
-      frequency,
-      mealsPerDay,
-      totalTokens,
     } = req.body;
 
-    if (!messId || !amount || Number(amount) <= 0 || !userId) {
+    if (!messId || !userId) {
       return res.status(400).json({
         success: false,
-        message: "Missing required booking details (messId, amount, userId).",
+        message: "Missing required booking details (messId, userId).",
       });
     }
 
@@ -211,10 +227,19 @@ exports.initiatePayment = async (req, res) => {
 
     let createdRecord = null;
     let pickupToken = null;
-    let payableAmount = Number(amount);
+    let payableAmount = 0;
 
     if (bookingType === "per_plate") {
+      // Authoritative Server-Side Price Lookup (never trust client amount)
+      const resolved = await resolveAuthoritativeThaliPrice({
+        mess,
+        thaliId,
+        thaliName,
+        thaliCategory,
+      });
+      payableAmount = resolved.price;
       pickupToken = generateToken();
+
       const order = new Order({
         messId: mess._id,
         messName: mess.name,
@@ -224,8 +249,8 @@ exports.initiatePayment = async (req, res) => {
         userName: userName || (userEmail ? userEmail.split("@")[0] : "Student Diner"),
         mealType: mealType || "lunch",
         timeSlot: timeSlot || "",
-        thaliName: thaliName || "Standard Daily Thali",
-        thaliCategory: thaliCategory || "Veg",
+        thaliName: resolved.thali?.name || thaliName || "Standard Daily Thali",
+        thaliCategory: resolved.thali?.category || thaliCategory || "Veg",
         bookingDate: bookingDate || new Date().toISOString().split("T")[0],
         amount: payableAmount,
         razorpayOrderId: merchantTransactionId, // Stored as gateway txn id
@@ -236,34 +261,48 @@ exports.initiatePayment = async (req, res) => {
       });
       createdRecord = await order.save();
     } else {
-      // Membership Pass — enforce authoritative 11.5% (rounded up) calculation when planId is present
-      let pricing;
-      if (planId) {
-        const planDoc = await MessPlan.findById(planId).lean();
-        if (planDoc?.price) {
-          pricing = calculateMembershipPricing(planDoc.price);
-          payableAmount = pricing.totalPrice;
-        }
+      // Membership Pass — require valid planId belonging to this mess
+      if (!planId || !mongoose.Types.ObjectId.isValid(planId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Valid membership planId is required for pass purchase.",
+        });
       }
-      if (!pricing) {
-        pricing = deriveMembershipFromTotal(payableAmount);
+      const planDoc = await MessPlan.findOne({ _id: planId, messId: mess._id }).lean();
+      if (!planDoc) {
+        return res.status(404).json({
+          success: false,
+          message: "Selected membership plan was not found for this mess.",
+        });
       }
+
+      const existingActive = await Subscription.findOne({ userId, messId: mess._id, status: "active" }).lean();
+      if (existingActive) {
+        return res.status(400).json({
+          success: false,
+          message: "You already hold an active membership pass for this mess outlet.",
+        });
+      }
+
+      const pricing = calculateMembershipPricing(planDoc.price);
+      payableAmount = pricing.totalPrice;
       const passCode = `PASS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
       pickupToken = passCode;
+
       const sub = new Subscription({
         userId,
         userName: userName || (userEmail ? userEmail.split("@")[0] : "Student Passholder"),
         userEmail: userEmail || "student@messta.in",
         userPhone: userPhone || "",
         messId: mess._id,
-        planId: planId || null,
-        planName: planName || "Monthly Pass",
-        category: category || "veg",
-        frequency: frequency || "2 meals / day",
-        mealsPerDay: mealsPerDay || 2,
+        planId: planDoc._id,
+        planName: planDoc.planName,
+        category: planDoc.category || "veg",
+        frequency: planDoc.frequency || "2 meals / day",
+        mealsPerDay: planDoc.mealsPerDay || 2,
         passCode,
-        totalTokens: Number(totalTokens) || 30,
-        remainingTokens: Number(totalTokens) || 30,
+        totalTokens: Number(planDoc.totalTokens) || 30,
+        remainingTokens: Number(planDoc.totalTokens) || 30,
         status: "pending_payment",
         paymentStatus: "pending",
         amountPaid: payableAmount,
@@ -341,6 +380,7 @@ exports.initiatePayment = async (req, res) => {
       centralBusinessName,
       createdId: createdRecord._id,
       env,
+      allowSimulation: env !== "PRODUCTION" && process.env.NODE_ENV !== "production",
     });
   } catch (error) {
     console.error("Error initiating PhonePe payment:", error);
@@ -360,17 +400,27 @@ exports.handleCallback = async (req, res) => {
       return res.status(400).json({ success: false, message: "Missing response payload" });
     }
 
-    const { saltKey, saltIndex } = getPhonePeConfig();
+    const { env, saltKey, saltIndex } = getPhonePeConfig();
 
-    // Verify SHA256 Checksum Signature
-    if (xVerify) {
+    // Enforce SHA256 Checksum Signature strictly in Production
+    if (env === "PRODUCTION") {
+      if (!xVerify) {
+        return res.status(401).json({ success: false, message: "Missing X-VERIFY checksum header." });
+      }
       const stringToHash = responseBase64 + saltKey;
       const expectedHash = crypto.createHash("sha256").update(stringToHash).digest("hex");
       const expectedVerify = `${expectedHash}###${saltIndex}`;
 
-      if (xVerify !== expectedVerify && process.env.PHONEPE_ENV === "PRODUCTION") {
+      if (xVerify !== expectedVerify) {
         console.error("PhonePe callback signature verification failed!");
-        return res.status(400).json({ success: false, message: "Invalid signature" });
+        return res.status(401).json({ success: false, message: "Invalid webhook signature." });
+      }
+    } else if (xVerify) {
+      const stringToHash = responseBase64 + saltKey;
+      const expectedHash = crypto.createHash("sha256").update(stringToHash).digest("hex");
+      const expectedVerify = `${expectedHash}###${saltIndex}`;
+      if (xVerify !== expectedVerify) {
+        return res.status(401).json({ success: false, message: "Invalid sandbox webhook signature." });
       }
     }
 
@@ -468,6 +518,14 @@ exports.checkPaymentStatus = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.simulatePaymentSuccess = async (req, res) => {
   try {
+    const { env } = getPhonePeConfig();
+    if (env === "PRODUCTION" || process.env.NODE_ENV === "production") {
+      return res.status(403).json({
+        success: false,
+        message: "Payment simulation is disabled in production mode.",
+      });
+    }
+
     const { txnId } = req.body;
     if (!txnId) {
       return res.status(400).json({ success: false, message: "Transaction ID is required to simulate" });

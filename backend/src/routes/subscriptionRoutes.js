@@ -5,11 +5,6 @@ const MessPlan = require("../models/MessPlan");
 const MessBroadcast = require("../models/MessBroadcast");
 const Mess = require("../models/mess");
 const Order = require("../models/order");
-const { creditPartnerWallet } = require("../controllers/walletcontroller");
-const {
-  calculateMembershipPricing,
-  deriveMembershipFromTotal,
-} = require("../utils/membershipPricing");
 const {
   evaluateCutOff,
   getNowIST,
@@ -109,100 +104,12 @@ router.get("/", async (req, res) => {
   }
 });
 
-// POST purchase/subscribe to a plan (Student action -> allocates tokens & enrolls into community)
+// POST purchase/subscribe to a plan -> Strictly routed through PhonePe PG Checkout (prevents unpaid activation)
 router.post("/", async (req, res) => {
-  try {
-    const {
-      userId,
-      userName,
-      userEmail,
-      userPhone,
-      messId,
-      planId,
-      planName,
-      category,
-      frequency,
-      mealsPerDay,
-      totalTokens,
-    } = req.body;
-
-    // Check if student already holds an active subscription for this mess
-    const existing = await Subscription.findOne({ userId, messId, status: "active" });
-    if (existing) {
-      return res.status(400).json({
-        success: false,
-        message: "You already have an active membership pass for this mess outlet.",
-      });
-    }
-
-    let pricing;
-    if (planId) {
-      const planDoc = await MessPlan.findById(planId);
-      const baseMessPrice = planDoc?.price ? Number(planDoc.price) : (Number(req.body.basePrice) || 2400);
-      pricing = calculateMembershipPricing(baseMessPrice);
-    } else if (req.body.basePrice) {
-      pricing = calculateMembershipPricing(req.body.basePrice);
-    } else if (req.body.price) {
-      pricing = deriveMembershipFromTotal(req.body.price);
-    } else {
-      pricing = calculateMembershipPricing(2400);
-    }
-
-    const { basePrice: baseMessPrice, commission, totalPrice: totalCollected } = pricing;
-
-    const passCode = `PASS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-
-    const newSub = new Subscription({
-      userId,
-      userName: userName || userEmail.split("@")[0],
-      userEmail,
-      userPhone: userPhone || "",
-      messId,
-      planId,
-      planName,
-      category: category || "veg",
-      frequency: frequency || "2 meals / day",
-      mealsPerDay: mealsPerDay || 2,
-      passCode,
-      totalTokens: Number(totalTokens),
-      remainingTokens: Number(totalTokens),
-      status: "active",
-      paymentStatus: "paid",
-      amountPaid: totalCollected,
-      basePlanPrice: baseMessPrice,
-      platformCommission: commission,
-      isCommunityMember: true,
-      dailyRedemptions: [],
-    });
-
-    const savedSub = await newSub.save();
-
-    // Messta Virtual Escrow Ledger: credit mess 100% of base plan price and retain 11.5% (rounded up) commission
-    try {
-      const passTokens = Number(totalTokens) || Number(savedSub.totalTokens) || 60;
-
-      await creditPartnerWallet({
-        messId,
-        grossAmount: totalCollected,
-        baseAmount: baseMessPrice,
-        commissionAmount: commission,
-        commissionType: "membership",
-        source: "membership_pass",
-        tokens: passTokens,
-        title: `${userName || "Student"} - ${planName || "Zero-Waste Monthly Pass"}`,
-        description: `Student purchased ${passTokens}-token Zero-Waste Pass for ₹${totalCollected} (Base Plan ₹${baseMessPrice} + 11.5% Messta commission ₹${commission}). Credited ₹${baseMessPrice} (100% of mess rate) to mess wallet; retained ₹${commission} commission.`,
-        studentName: userName || userEmail || "Student",
-        orderId: passCode,
-        paymentMethod: "upi_qr",
-      });
-    } catch (wErr) {
-      console.warn("Wallet split notice during subscription creation:", wErr.message);
-    }
-
-    res.status(201).json({ success: true, data: savedSub });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
+  return res.status(403).json({
+    success: false,
+    message: "Direct unpaid membership activation is disabled. Complete payment via automated PhonePe checkout (/api/payment/phonepe/initiate).",
+  });
 });
 
 // POST redeem a token for an advance daily meal slot (Universal Seat Locking for Passholders)

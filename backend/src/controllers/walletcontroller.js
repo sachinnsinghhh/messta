@@ -266,19 +266,28 @@ exports.disbursePartnerWalletPayout = async ({
       throw new Error("Invalid mess ID or disbursement amount.");
     }
 
-    const wallet = await getOrCreatePartnerWallet(messId);
-    if (wallet.balance < amt) {
-      // Allow overdraft in development or clamp to available balance
-      console.warn(`Warning: Disbursing ₹${amt} when wallet balance is ₹${wallet.balance}.`);
+    const existingWallet = await getOrCreatePartnerWallet(messId);
+    if ((existingWallet.balance || 0) < amt) {
+      throw new Error(
+        `Insufficient partner wallet balance (Available: ₹${existingWallet.balance || 0}, Requested: ₹${amt}). Overdrafts are blocked.`
+      );
     }
 
     const generatedUtr = utrNumber || `UTR-MESSTA-${Date.now().toString().slice(-8)}`;
 
-    // 1. Debit Partner Wallet
-    wallet.balance = Math.max(0, wallet.balance - amt);
-    wallet.totalWithdrawn += amt;
-    wallet.lastSettlementDate = new Date();
-    await wallet.save();
+    // 1. Atomically debit Partner Wallet (prevents double-click settlement race condition)
+    const wallet = await PartnerWallet.findOneAndUpdate(
+      { _id: existingWallet._id, balance: { $gte: amt } },
+      {
+        $inc: { balance: -amt, totalWithdrawn: amt },
+        $set: { lastSettlementDate: new Date() },
+      },
+      { new: true }
+    );
+
+    if (!wallet) {
+      throw new Error("Insufficient balance or settlement already processed concurrently.");
+    }
 
     // 2. Adjust Master Platform Escrow
     const master = await getOrCreateMasterWallet();
@@ -479,6 +488,17 @@ exports.adminWithdrawCommission = async (req, res) => {
     }
 
     const master = await getOrCreateMasterWallet();
+    const availableCommission = Math.max(
+      0,
+      (master.totalPlatformCommissionEarned || 0) - (master.totalCommissionWithdrawn || 0)
+    );
+    if (withdrawAmt > availableCommission) {
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient commission float (Available: ₹${availableCommission.toLocaleString("en-IN")}).`,
+      });
+    }
+
     const adminProfile = await getOrCreateAdminProfile();
     const generatedUtr = utrNumber || `UTR-ADMIN-COMM-${Date.now().toString().slice(-6)}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
 

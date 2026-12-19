@@ -59,44 +59,54 @@ const isValidBookingDate = (dateString) => {
   );
 };
 
-// Anti-Fraud UTR validation algorithm
-const validateUtrFormat = (utr) => {
-  if (!utr || typeof utr !== "string") {
-    return { valid: false, reason: "12-digit UPI Reference Number (UTR) is required." };
+// Authoritative server-side thali price resolver (never trusts client-supplied price)
+const resolveAuthoritativeThaliPrice = async ({ mess, thaliId, thaliName, thaliCategory }) => {
+  const thali = (mess.activeThalis || []).find(
+    (t) =>
+      (thaliId && (t.id === thaliId || String(t._id) === String(thaliId))) ||
+      (thaliName && t.name === thaliName)
+  );
+
+  if (thali?.sellingPrice && Number(thali.sellingPrice) > 0) {
+    return { thali, price: Math.round(Number(thali.sellingPrice)) };
   }
-  const clean = utr.trim();
-  // Standard Indian Banking UPI Ref / UTR is exactly 12 numeric digits
-  if (!/^\d{12}$/.test(clean)) {
-    return { valid: false, reason: "Invalid UTR format. Bank reference number must be exactly 12 numeric digits (e.g. 428901928312)." };
+
+  const thaliCat = String(thaliCategory || thali?.category || "Veg").toLowerCase();
+  const isNonVeg = thaliCat.includes("non-veg") || thaliCat.includes("non_veg");
+  const isEgg = thaliCat.includes("egg");
+
+  const allPlans = await MessPlan.find({ messId: mess._id });
+  const eligibleTiers = (thali?.eligibleTiers || []).map((t) => String(t).toLowerCase());
+
+  const includedPlans =
+    thali?.allowMembershipRedemption !== false && allPlans.length > 0
+      ? allPlans.filter((p) => {
+          const pId = String(p._id).toLowerCase();
+          const pName = (p.planName || "").toLowerCase();
+          return eligibleTiers.includes(pId) || eligibleTiers.includes(pName);
+        })
+      : [];
+
+  if (includedPlans.length > 0) {
+    const lowestUnitCost = Math.min(
+      ...includedPlans.map((p) => Number(p.price) / (Number(p.totalTokens) || 60))
+    );
+    return { thali, price: Math.round(lowestUnitCost * 1.30) };
   }
-  // Anti-fraud: reject common fake or dummy sequential patterns
-  const dummyPatterns = [
-    "000000000000",
-    "111111111111",
-    "222222222222",
-    "333333333333",
-    "444444444444",
-    "555555555555",
-    "666666666666",
-    "777777777777",
-    "888888888888",
-    "999999999999",
-    "123456789012",
-    "012345678901",
-    "123412341234",
-    "987654321098",
-  ];
-  if (dummyPatterns.includes(clean)) {
-    return { valid: false, reason: "Invalid or dummy UTR detected. Please enter the authentic 12-digit reference number from your UPI payment app (GPay / PhonePe / Paytm)." };
-  }
-  return { valid: true, cleanUtr: clean };
+
+  return {
+    thali,
+    price: isNonVeg ? 75 : isEgg ? 70 : (Number(mess.pricePerMeal) > 0 ? Number(mess.pricePerMeal) : 65),
+  };
 };
+
+exports.resolveAuthoritativeThaliPrice = resolveAuthoritativeThaliPrice;
 
 // @desc    Initiate a Razorpay payment order and reserve a preliminary order record
 // @route   POST /api/orders/create-payment
 exports.createPaymentOrder = async (req, res) => {
   try {
-    const { messId, mealType, bookingDate, userId, userEmail, userName } = req.body;
+    const { messId, mealType, bookingDate, userId, userEmail, userName, thaliId, thaliName, thaliCategory } = req.body;
 
     const mess = await Mess.findById(messId);
     if (!mess) {
@@ -125,19 +135,12 @@ exports.createPaymentOrder = async (req, res) => {
       });
     }
 
-    const isNonVegOrder = String(req.body.thaliCategory || "").toLowerCase().includes("non-veg");
-    let price = Number(req.body.thaliPrice);
-    if (!price || price <= 0) {
-      const allPlans = await MessPlan.find({ messId: mess._id });
-      if (allPlans.length > 0) {
-        const lowestUnitCost = Math.min(
-          ...allPlans.map((p) => Number(p.price) / (Number(p.totalTokens) || 60))
-        );
-        price = Math.round(lowestUnitCost * 1.30);
-      } else {
-        price = isNonVegOrder ? 75 : (mess.pricePerMeal || 65);
-      }
-    }
+    const { thali, price } = await resolveAuthoritativeThaliPrice({
+      mess,
+      thaliId,
+      thaliName,
+      thaliCategory,
+    });
     const options = {
       amount: price * 100, // amount in paise
       currency: "INR",
@@ -165,6 +168,8 @@ exports.createPaymentOrder = async (req, res) => {
       userEmail,
       userName: userName || userEmail.split("@")[0],
       mealType,
+      thaliName: thali?.name || thaliName || "Standard Daily Thali",
+      thaliCategory: thali?.category || thaliCategory || "Veg",
       bookingDate,
       amount: price,
       razorpayOrderId: razorpayOrder.id,
@@ -192,11 +197,11 @@ exports.createPaymentOrder = async (req, res) => {
   }
 };
 
-// @desc    Verify payment signature and finalize slot reservation (Hybrid: Gateway vs UPI QR Verification)
+// @desc    Verify Razorpay gateway payment signature and finalize slot reservation
 // @route   POST /api/orders/verify-payment
 exports.verifyPayment = async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, dbOrderId, utrNumber, paymentMethod } = req.body;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, dbOrderId } = req.body;
 
     const order = await Order.findById(dbOrderId);
     if (!order) {
@@ -206,105 +211,101 @@ exports.verifyPayment = async (req, res) => {
       });
     }
 
-    // 1. GATEWAY PAYMENT VERIFICATION (Razorpay PG)
-    if (razorpay_signature && razorpay_signature !== "upi_qr_verified") {
-      const secret = process.env.RAZORPAY_KEY_SECRET || "rzp_secret_placeholder";
-      const hmac = crypto.createHmac("sha256", secret);
-      hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
-      const expectedSignature = hmac.digest("hex");
-
-      const isDevFallback = !process.env.RAZORPAY_KEY_SECRET || process.env.RAZORPAY_KEY_SECRET === "rzp_secret_placeholder";
-      const isValidSignature = isDevFallback || expectedSignature === razorpay_signature;
-
-      if (!isValidSignature) {
-        order.paymentStatus = "failed";
-        order.tokenStatus = "cancelled";
-        await order.save();
-        return res.status(400).json({
-          success: false,
-          message: "Payment signature verification failed. Untrusted payment payload.",
-        });
-      }
-
-      // Valid Gateway Payment -> Instantly Activate!
-      order.paymentStatus = "paid";
-      order.tokenStatus = "active";
-      order.paymentMethod = "razorpay";
-      order.razorpayPaymentId = razorpay_payment_id;
-      order.verifiedAt = new Date();
-      order.verifiedBy = "Razorpay Gateway (Auto)";
-      await order.save();
-
-      // Decrement available slots
-      const slotKey = order.mealType === "lunch" ? "availableSlots.lunch" : "availableSlots.dinner";
-      await Mess.findByIdAndUpdate(order.messId, { $inc: { [slotKey]: -1 } });
-
-      // Escrow ledger credit
-      try {
-        const commAmt = Math.round(Number(order.amount) * 0.05 * 100) / 100;
-        await creditPartnerWallet({
-          messId: order.messId,
-          grossAmount: order.amount,
-          platePrice: order.amount,
-          commissionType: "per_plate",
-          source: "per_plate_booking",
-          title: `${order.userName || "Student"} - ${order.mealType?.toUpperCase() || "Meal"} Plate`,
-          description: `Student paid ₹${order.amount} via Razorpay Gateway. Messta commission: ₹${commAmt} (5% platform fee). Credited ₹${order.amount - commAmt} (95%) to mess income.`,
-          studentName: order.userName || order.userEmail || "Student",
-          orderId: order.token || `ORD_${order._id.toString().slice(-6)}`,
-          paymentMethod: "razorpay",
-        });
-      } catch (wErr) {
-        console.warn("Wallet split notice during order verification:", wErr.message);
-      }
-
+    if (order.paymentStatus === "paid") {
       return res.status(200).json({
         success: true,
         verified: true,
-        tokenStatus: "active",
-        message: "Payment captured successfully via Gateway! Meal token is active.",
+        tokenStatus: order.tokenStatus,
+        message: "Payment already verified.",
         order,
       });
     }
 
-    // 2. DIRECT UPI QR CODE SCAN / UTR VERIFICATION
-    const submittedUtr = utrNumber || (razorpay_payment_id && razorpay_payment_id.startsWith("upi_") ? razorpay_payment_id.replace("upi_", "") : "");
-    const utrCheck = validateUtrFormat(submittedUtr);
-    if (!utrCheck.valid) {
-      return res.status(400).json({
+    const secret = process.env.RAZORPAY_KEY_SECRET;
+    if (!secret || secret === "rzp_secret_placeholder") {
+      return res.status(403).json({
         success: false,
-        message: utrCheck.reason,
+        message: "Gateway credentials are not configured on the server.",
       });
     }
 
-    // Anti-replay / Duplicate check across all orders
-    const duplicateOrder = await Order.findOne({
-      utrNumber: utrCheck.cleanUtr,
-      paymentStatus: { $in: ["paid", "pending_verification"] },
-      _id: { $ne: order._id },
-    });
-
-    if (duplicateOrder) {
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({
         success: false,
-        message: `This UPI reference number (UTR: ${utrCheck.cleanUtr}) has already been used on ${duplicateOrder.bookingDate || "a previous order"}. Duplicate submissions are blocked by the fraud prevention system.`,
+        message: "Missing payment gateway signature parameters.",
       });
     }
 
-    // Lock token and transition to pending_verification for mess owner review
-    order.paymentStatus = "pending_verification";
-    order.tokenStatus = "locked";
-    order.paymentMethod = "upi_qr";
-    order.utrNumber = utrCheck.cleanUtr;
-    order.razorpayPaymentId = `upi_${utrCheck.cleanUtr}`;
-    await order.save();
+    const hmac = crypto.createHmac("sha256", secret);
+    hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
+    const expectedSignature = hmac.digest("hex");
+
+    const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
+    const expBuf = Buffer.from(expectedSignature, "utf8");
+    const isValidSignature = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+
+    if (!isValidSignature) {
+      order.paymentStatus = "failed";
+      order.tokenStatus = "cancelled";
+      await order.save();
+      return res.status(400).json({
+        success: false,
+        message: "Payment signature verification failed. Untrusted payment payload.",
+      });
+    }
+
+    // Valid Gateway Payment -> Atomic unlock
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: { $ne: "paid" } },
+      {
+        $set: {
+          paymentStatus: "paid",
+          tokenStatus: "active",
+          paymentMethod: "razorpay",
+          razorpayPaymentId: razorpay_payment_id,
+          verifiedAt: new Date(),
+          verifiedBy: "Razorpay Gateway (Auto)",
+        },
+      },
+      { new: true }
+    );
+
+    if (!updatedOrder) {
+      return res.status(200).json({ success: true, verified: true, tokenStatus: "active", order });
+    }
+
+    // Atomically decrement available slots without going negative
+    const slotKey = updatedOrder.mealType === "lunch" ? "availableSlots.lunch" : "availableSlots.dinner";
+    await Mess.findOneAndUpdate(
+      { _id: updatedOrder.messId, [slotKey]: { $gt: 0 } },
+      { $inc: { [slotKey]: -1 } }
+    );
+
+    // Escrow ledger credit
+    try {
+      const commAmt = Math.round(Number(updatedOrder.amount) * 0.05 * 100) / 100;
+      await creditPartnerWallet({
+        messId: updatedOrder.messId,
+        grossAmount: updatedOrder.amount,
+        platePrice: updatedOrder.amount,
+        commissionType: "per_plate",
+        source: "per_plate_booking",
+        title: `${updatedOrder.userName || "Student"} - ${updatedOrder.mealType?.toUpperCase() || "Meal"} Plate`,
+        description: `Student paid ₹${updatedOrder.amount} via Gateway. Messta commission: ₹${commAmt} (5% platform fee). Credited ₹${updatedOrder.amount - commAmt} (95%) to mess income.`,
+        studentName: updatedOrder.userName || updatedOrder.userEmail || "Student",
+        orderId: updatedOrder.token || `ORD_${updatedOrder._id.toString().slice(-6)}`,
+        paymentMethod: "razorpay",
+      });
+    } catch (wErr) {
+      console.warn("Wallet split notice during order verification:", wErr.message);
+    }
 
     return res.status(200).json({
       success: true,
-      pendingVerification: true,
-      tokenStatus: "locked",
-      message: "UPI reference submitted! Token locked awaiting mess counter verification.",
-      order,
+      verified: true,
+      tokenStatus: "active",
+      message: "Payment captured successfully via Gateway! Meal token is active.",
+      order: updatedOrder,
     });
   } catch (error) {
     return res.status(500).json({
@@ -1775,7 +1776,6 @@ exports.smartBook = async (req, res) => {
       thaliId,
       thaliName,
       thaliCategory,
-      thaliPrice,
       bookingDate,
       actionChoice, // "auto" | "token" | "direct_payment"
     } = req.body;
@@ -1829,49 +1829,15 @@ exports.smartBook = async (req, res) => {
       remainingTokens: { $gt: 0 },
     });
 
-    // Check Thali eligibility mapping
-    const thali = (mess.activeThalis || []).find(
-      (t) => t.id === thaliId || String(t._id) === thaliId || t.name === thaliName
-    );
-
-    const thaliCat = (thaliCategory || thali?.category || "Veg").toLowerCase();
-    const isNonVeg = thaliCat.includes("non-veg") || thaliCat.includes("non_veg");
-
-    let price = Number(thaliPrice || thali?.sellingPrice);
-    if (!price || price <= 0) {
-      const allPlans = await MessPlan.find({ messId: mess._id });
-      const eligibleTiers = (thali?.eligibleTiers || []).map((t) => String(t).toLowerCase());
-
-      const includedPlans =
-        thali?.allowMembershipRedemption !== false && allPlans.length > 0
-          ? allPlans.filter((p) => {
-              const pId = String(p._id).toLowerCase();
-              const pName = (p.planName || "").toLowerCase();
-              const pCat = (p.category || "veg").toLowerCase();
-              if (eligibleTiers.includes(pId) || eligibleTiers.includes(pName)) return true;
-              if (eligibleTiers.includes("all")) return true;
-              if (pCat.includes("combo") && eligibleTiers.includes("combo")) return true;
-              if (pCat.includes("veg") && (eligibleTiers.includes("veg") || eligibleTiers.includes("lite"))) return true;
-              if (pCat.includes("non_veg") && eligibleTiers.includes("non_veg")) return true;
-              return false;
-            })
-          : [];
-
-      if (includedPlans.length > 0) {
-        // Take the lowest per-token value among all plans for which that particular thali is there
-        const lowestUnitCost = Math.min(
-          ...includedPlans.map((p) => Number(p.price) / (Number(p.totalTokens) || 60))
-        );
-        price = Math.round(lowestUnitCost * 1.30);
-      } else {
-        // Thali is under NO membership plan:
-        // Veg -> default ₹65 (within 65-70)
-        // Non-Veg -> default ₹75 (within 70-78)
-        price = isNonVeg ? 75 : 65;
-      }
-    }
-    const category = (thaliCategory || thali?.category || "Veg").toLowerCase();
-    const finalThaliName = thaliName || thali?.name || "Standard Thali";
+    // Authoritative Thali Lookup & Server-Side Price Resolution (never trust client price)
+    const { thali, price } = await resolveAuthoritativeThaliPrice({
+      mess,
+      thaliId,
+      thaliName,
+      thaliCategory,
+    });
+    const category = (thali?.category || thaliCategory || "Veg").toLowerCase();
+    const finalThaliName = thali?.name || thaliName || "Standard Thali";
     const slotWindow =
       timeWindow ||
       targetSlot?.timeWindow ||
@@ -2087,137 +2053,6 @@ exports.smartBook = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Server error executing smart booking decision engine.",
-      error: error.message,
-    });
-  }
-};
-
-// @desc    Mess Counter / Owner approves pending UPI payment and unlocks token
-// @route   POST /api/orders/approve-upi
-// @access  Private / Owner Counter
-exports.approveUpiPayment = async (req, res) => {
-  try {
-    const { orderId, ownerName } = req.body;
-    if (!orderId) {
-      return res.status(400).json({ success: false, message: "Order ID is required." });
-    }
-
-    const order = await Order.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ success: false, message: "Order not found." });
-    }
-
-    if (order.paymentStatus === "paid" && order.tokenStatus === "active") {
-      return res.status(200).json({
-        success: true,
-        message: "Order has already been verified and token is active.",
-        order,
-      });
-    }
-
-    order.paymentStatus = "paid";
-    order.tokenStatus = "active";
-    order.verifiedAt = new Date();
-    order.verifiedBy = ownerName || "Mess Counter Staff";
-    order.rejectionReason = null;
-    await order.save();
-
-    // Safely decrement available slots for the mess
-    const slotKey = order.mealType === "lunch" ? "availableSlots.lunch" : "availableSlots.dinner";
-    await Mess.findByIdAndUpdate(order.messId, {
-      $inc: { [slotKey]: -1 },
-    });
-
-    // Messta Virtual Escrow Ledger: credit mess wallet and split 5% plate platform cut
-    try {
-      const commAmt = Math.round(Number(order.amount) * 0.05 * 100) / 100;
-      await creditPartnerWallet({
-        messId: order.messId,
-        grossAmount: order.amount,
-        platePrice: order.amount,
-        commissionType: "per_plate",
-        source: "per_plate_booking",
-        title: `${order.userName || "Student"} - ${order.mealType?.toUpperCase() || "Meal"} Plate`,
-        description: `Student paid ₹${order.amount} via UPI QR (UTR: ${order.utrNumber || "N/A"}). Messta commission: ₹${commAmt} (5% platform fee). Credited ₹${order.amount - commAmt} (95%) to mess income. Verified by ${order.verifiedBy}.`,
-        studentName: order.userName || order.userEmail || "Student",
-        orderId: order.token || `ORD_${order._id.toString().slice(-6)}`,
-        paymentMethod: "upi_qr",
-      });
-    } catch (wErr) {
-      console.warn("Wallet split notice during order verification:", wErr.message);
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: `UPI Payment verified! Token ${order.token} is now ACTIVE and unlocked.`,
-      order,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Server error approving UPI payment.",
-      error: error.message,
-    });
-  }
-};
-
-// @desc    Mess Counter / Owner rejects unverified / fake UPI payment
-// @route   POST /api/orders/reject-upi
-// @access  Private / Owner Counter
-exports.rejectUpiPayment = async (req, res) => {
-  try {
-    const { orderId, reason } = req.body;
-    if (!orderId) {
-      return res.status(400).json({ success: false, message: "Order ID is required." });
-    }
-
-    const order = await Order.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ success: false, message: "Order not found." });
-    }
-
-    order.paymentStatus = "failed";
-    order.tokenStatus = "cancelled";
-    order.rejectionReason = reason || "Payment reference (UTR) not received in mess bank account / soundbox.";
-    await order.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Payment rejected. Token cancelled.",
-      order,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Server error rejecting UPI payment.",
-      error: error.message,
-    });
-  }
-};
-
-// @desc    Get all orders pending UPI verification for a mess
-// @route   GET /api/orders/pending-upi/:messId
-// @access  Private / Owner Counter
-exports.getPendingUpiOrders = async (req, res) => {
-  try {
-    const { messId } = req.params;
-    let query = { paymentStatus: "pending_verification" };
-
-    if (messId && messId !== "all" && mongoose.Types.ObjectId.isValid(messId)) {
-      query.messId = messId;
-    }
-
-    const orders = await Order.find(query).sort({ createdAt: -1 });
-
-    return res.status(200).json({
-      success: true,
-      count: orders.length,
-      data: orders,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Server error fetching pending UPI orders.",
       error: error.message,
     });
   }

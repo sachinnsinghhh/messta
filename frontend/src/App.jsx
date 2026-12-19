@@ -13,6 +13,7 @@ import OwnerFinance from "./pages/OwnerFinance";
 import AdminVerification from "./pages/AdminVerification";
 import SuperAdminFinance from "./pages/SuperAdminFinance";
 import PaymentStatus from "./pages/PaymentStatus";
+import { TermsPage, PrivacyPage, RefundPolicyPage, ContactPage } from "./pages/LegalPages";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { PwaProvider } from "./context/PwaContext";
@@ -68,6 +69,12 @@ export default function App() {
 
             {/* PhonePe UPI Redirect / Payment Status Page */}
             <Route path="/payment-status" element={<PaymentStatus />} />
+
+            {/* Public KYC & Legal Compliance Pages */}
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/refund-policy" element={<RefundPolicyPage />} />
+            <Route path="/contact" element={<ContactPage />} />
 
             {/* ── STUDENT FRAMEWORK ROUTES ── */}
             <Route

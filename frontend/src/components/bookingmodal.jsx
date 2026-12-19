@@ -248,6 +248,7 @@ export default function BookingModal({
           messId: mess._id || mess.id,
           mealType: selectedMeal,
           timeSlot: slotWindow,
+          thaliId: selectedThali?.id || selectedThali?._id,
           thaliName,
           thaliCategory: selectedThali?.category || "Veg",
           bookingDate: targetDate,

@@ -66,36 +66,9 @@ export default function MessDetail() {
   const [messPlans, setMessPlans] = useState([]);
   const [plansLoading, setPlansLoading] = useState(false);
 
-  // Central Payment & UPI States for purchasing membership pass
-  const [selectedPlanForPayment, setSelectedPlanForPayment] = useState(null);
+  // Automated PhonePe PG Modal State for purchasing membership pass
   const [phonePePassModalOpen, setPhonePePassModalOpen] = useState(false);
   const [phonePePassData, setPhonePePassData] = useState(null);
-  const [membershipUtr, setMembershipUtr] = useState("");
-  const [copiedField, setCopiedField] = useState("");
-  const [submittingPayment, setSubmittingPayment] = useState(false);
-  const [paymentConfig, setPaymentConfig] = useState({
-    centralUpiPhone: "9876543210",
-    centralUpiId: "messta.central@hdfcbank",
-    centralQrImageUrl: "",
-    businessName: "Messta Digital Food Escrow",
-  });
-
-  // Fetch Public Payment Config
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/api/wallet/public-payment-config`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success) {
-          setPaymentConfig({
-            centralUpiPhone: d.centralUpiPhone || "9876543210",
-            centralUpiId: d.centralUpiId || "messta.central@hdfcbank",
-            centralQrImageUrl: d.centralQrImageUrl || "",
-            businessName: d.businessName || "Messta Digital Food Escrow",
-          });
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   // Fetch published membership plans for this mess
   useEffect(() => {
@@ -247,49 +220,6 @@ export default function MessDetail() {
       title: `${plan.planName} (${plan.totalTokens} Tokens) - ${mess?.name}`,
     });
     setPhonePePassModalOpen(true);
-  };
-
-  // Confirm Pass UPI Payment & Activate Pass
-  const handleConfirmMembershipPayment = async () => {
-    if (!selectedPlanForPayment || !currentUser) return;
-    setSubmittingPayment(true);
-    const { basePrice, totalPrice } = calculateMembershipPricing(selectedPlanForPayment.price);
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/subscriptions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: currentUser.uid,
-          userName: currentUser.displayName || currentUser.email.split("@")[0],
-          userEmail: currentUser.email,
-          userPhone: currentUser.phoneNumber || "+91 98765 43210",
-          messId: id,
-          planId: selectedPlanForPayment._id,
-          planName: selectedPlanForPayment.planName,
-          category: selectedPlanForPayment.category,
-          frequency: selectedPlanForPayment.frequency,
-          mealsPerDay: selectedPlanForPayment.mealsPerDay || 2,
-          totalTokens: selectedPlanForPayment.totalTokens,
-          basePrice,
-          price: totalPrice,
-          utrNumber: membershipUtr,
-        }),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        setStudentPass(data.data);
-        setSelectedPlanForPayment(null);
-        alert(`🎉 Congratulations! Your pass '${selectedPlanForPayment.planName}' is now active with ${selectedPlanForPayment.totalTokens} tokens. View it anytime in the Student Pass vault!`);
-      } else {
-        alert(data.message || "Failed to activate pass.");
-      }
-    } catch {
-      alert("Server error activating pass.");
-    } finally {
-      setSubmittingPayment(false);
-    }
   };
 
   const reloadMess = async () => {
@@ -705,7 +635,7 @@ export default function MessDetail() {
                       <button
                         type="button"
                         onClick={() => handleSubscribePlan(p)}
-                        disabled={submittingPayment || isCurrentActive}
+                        disabled={isCurrentActive}
                         className={`w-full py-2.5 rounded-xl font-semibold text-xs transition cursor-pointer ${
                           isCurrentActive
                             ? "bg-emerald-100 text-emerald-800 cursor-default"
@@ -747,142 +677,6 @@ export default function MessDetail() {
           }}
         />
       )}
-
-      {/* ── CENTRAL UPI QR PAYMENT MODAL FOR MEMBERSHIP PASS ── */}
-      {selectedPlanForPayment && (() => {
-        const selectedPricing = calculateMembershipPricing(selectedPlanForPayment.price);
-        return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-7 pb-safe shadow-2xl border border-gray-100 space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
-            <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto sm:hidden -mt-1 mb-1" />
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <div>
-                <span className="text-[10px] font-black uppercase text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                  Universal UPI QR Payment
-                </span>
-                <h3 className="font-black text-gray-900 text-base mt-0.5">
-                  Activate Membership Pass
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPlanForPayment(null)}
-                className="text-gray-400 hover:text-gray-600 text-xs font-bold cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Price Box */}
-            <div className="p-4 bg-purple-50/70 rounded-2xl border border-purple-200 text-center space-y-2">
-              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Zero-Waste Pass Total</span>
-              <div className="text-3xl font-black text-purple-900 font-mono">
-                ₹{selectedPricing.totalPrice}
-              </div>
-              <p className="text-[11px] text-gray-600 font-bold">
-                {selectedPlanForPayment.planName} • {selectedPlanForPayment.totalTokens} Tokens ({selectedPlanForPayment.frequency})
-              </p>
-              <div className="pt-2 border-t border-purple-200/60 text-[10px] text-gray-600 flex justify-between">
-                <span>Mess Monthly Rate: <strong>₹{selectedPricing.basePrice}</strong></span>
-                <span>Messta Fee (11.5%): <strong>₹{selectedPricing.commission}</strong></span>
-              </div>
-            </div>
-
-            {/* Central QR Code Display */}
-            <div className="bg-white p-4 rounded-2xl border-2 border-dashed border-gray-200 text-center space-y-2">
-              <span className="text-[11px] font-extrabold text-gray-700 block">
-                Scan Universal Messta UPI QR
-              </span>
-              <div className="flex justify-center">
-                <img
-                  src={
-                    paymentConfig.centralQrImageUrl ||
-                    `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=upi%3A%2F%2Fpay%3Fpa%3D${encodeURIComponent(paymentConfig.centralUpiId)}%26pn%3DMessta%2520Escrow%26am%3D${selectedPricing.totalPrice}%26cu%3DINR%26tn%3DMembership_${selectedPlanForPayment.planName.replace(/\s+/g, "_")}`
-                  }
-                  alt="Messta Central UPI QR"
-                  className="w-44 h-44 rounded-xl border border-gray-200 p-2 bg-white shadow-xs"
-                />
-              </div>
-              <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
-                GPay • PhonePe • Paytm • BHIM
-              </div>
-            </div>
-
-            {/* UPI Phone Number & ID with Copy Buttons */}
-            <div className="space-y-2 text-xs">
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase block">UPI Mobile Number</span>
-                  <strong className="text-gray-900 font-mono text-sm">{paymentConfig.centralUpiPhone}</strong>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(paymentConfig.centralUpiPhone);
-                    setCopiedField("phone");
-                    setTimeout(() => setCopiedField(""), 2000);
-                  }}
-                  className="px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-700 font-bold text-[11px] rounded-lg border border-gray-200 transition cursor-pointer"
-                >
-                  {copiedField === "phone" ? "Copied! ✓" : "Copy Phone 📋"}
-                </button>
-              </div>
-
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase block">Central UPI ID (VPA)</span>
-                  <strong className="text-gray-900 font-mono text-xs">{paymentConfig.centralUpiId}</strong>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(paymentConfig.centralUpiId);
-                    setCopiedField("upi");
-                    setTimeout(() => setCopiedField(""), 2000);
-                  }}
-                  className="px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-700 font-bold text-[11px] rounded-lg border border-gray-200 transition cursor-pointer"
-                >
-                  {copiedField === "upi" ? "Copied! ✓" : "Copy UPI 📋"}
-                </button>
-              </div>
-            </div>
-
-            {/* UTR Reference input */}
-            <div>
-              <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                UPI Reference / UTR Number (Optional)
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. 428901928312"
-                value={membershipUtr}
-                onChange={(e) => setMembershipUtr(e.target.value)}
-                className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-mono text-gray-900 focus:bg-white focus:ring-2 focus:ring-purple-500"
-              />
-            </div>
-
-            {/* Submit Button */}
-            <button
-              type="button"
-              onClick={handleConfirmMembershipPayment}
-              disabled={submittingPayment}
-              className="w-full py-3.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
-            >
-              {submittingPayment ? (
-                <>
-                  <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
-                  <span>Activating Membership Pass...</span>
-                </>
-              ) : (
-                <>
-                  <span>✅ I Have Paid ₹{selectedPricing.totalPrice} — Activate Pass</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-        );
-      })()}
 
     </div>
   );

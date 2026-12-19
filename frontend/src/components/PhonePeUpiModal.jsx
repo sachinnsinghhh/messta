@@ -259,8 +259,8 @@ export default function PhonePeUpiModal({
                 </span>
               </div>
 
-              {/* Sandbox / Testing Mode Helper */}
-              {initData?.env === "UAT" || initData?.env === "MOCK" ? (
+              {/* Sandbox / Testing Mode Helper (hidden in production) */}
+              {initData?.allowSimulation === true ? (
                 <div className="pt-2 border-t border-stone-100 flex items-center justify-between">
                   <span className="text-[10px] text-stone-400 font-mono">UAT Sandbox Active</span>
                   <button
