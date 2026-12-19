@@ -259,6 +259,19 @@ export default function PhonePeUpiModal({
                 </span>
               </div>
 
+              {/* Checkout Policy Consent Notice */}
+              <p className="text-[11px] text-center text-stone-500 leading-snug">
+                By paying, you accept MESSTA&rsquo;s{" "}
+                <a href="/terms" target="_blank" rel="noreferrer" className="text-orange-600 font-semibold hover:underline">
+                  Terms
+                </a>{" "}
+                &amp;{" "}
+                <a href="/refund-policy" target="_blank" rel="noreferrer" className="text-orange-600 font-semibold hover:underline">
+                  Non-Refundable Cancellation Policy
+                </a>
+                .
+              </p>
+
               {/* Sandbox / Testing Mode Helper (hidden in production) */}
               {initData?.allowSimulation === true ? (
                 <div className="pt-2 border-t border-stone-100 flex items-center justify-between">

@@ -503,6 +503,22 @@ export default function BookingModal({
                   <span>Pay ₹{thaliPrice} via UPI</span>
                 )}
               </button>
+
+              <p className="text-[11px] text-center text-gray-500 leading-snug">
+                By continuing, you agree to MESSTA&rsquo;s{" "}
+                <a href="/terms" target="_blank" rel="noreferrer" className="text-orange-600 font-semibold hover:underline">
+                  Terms
+                </a>
+                ,{" "}
+                <a href="/privacy" target="_blank" rel="noreferrer" className="text-orange-600 font-semibold hover:underline">
+                  Privacy Policy
+                </a>{" "}
+                &amp;{" "}
+                <a href="/refund-policy" target="_blank" rel="noreferrer" className="text-orange-600 font-semibold hover:underline">
+                  Refund Policy
+                </a>
+                .
+              </p>
             </div>
           )}
 

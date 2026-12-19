@@ -100,6 +100,7 @@ export default function OwnerDashboard() {
   const [verifyIfsc, setVerifyIfsc] = useState("");
   const [verifyBankName, setVerifyBankName] = useState("");
   const [verifyUpi, setVerifyUpi] = useState("");
+  const [verifyAcceptedDeclaration, setVerifyAcceptedDeclaration] = useState(false);
   const [submittingVerification, setSubmittingVerification] = useState(false);
 
   // Sync profile form whenever activeMess changes using an async boundary
@@ -668,6 +669,11 @@ export default function OwnerDashboard() {
 
     if (!verifyFssai || verifyFssai.trim().length < 14) {
       alert("Please provide a valid 14-digit FSSAI Food Safety License Number.");
+      return;
+    }
+
+    if (!verifyAcceptedDeclaration) {
+      alert("Please confirm the partner KYC declaration and accept MESSTA Terms & Privacy Policy.");
       return;
     }
 
@@ -2413,6 +2419,28 @@ export default function OwnerDashboard() {
                   </div>
                 </div>
               </div>
+
+              {/* Partner KYC Declaration & Policy Acceptance */}
+              <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-700 leading-snug cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={verifyAcceptedDeclaration}
+                  onChange={(e) => setVerifyAcceptedDeclaration(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-orange-600 rounded cursor-pointer shrink-0"
+                />
+                <span>
+                  I confirm that the submitted FSSAI license, owner identity, and bank payout details
+                  are genuine, and I accept MESSTA&rsquo;s{" "}
+                  <a href="/terms" target="_blank" rel="noreferrer" className="text-orange-600 font-semibold hover:underline">
+                    Terms &amp; Conditions
+                  </a>{" "}
+                  and{" "}
+                  <a href="/privacy" target="_blank" rel="noreferrer" className="text-orange-600 font-semibold hover:underline">
+                    Privacy Policy
+                  </a>
+                  .
+                </span>
+              </label>
 
               {/* Action Buttons */}
               <div className="flex items-center justify-between gap-3 pt-4 border-t border-gray-100 flex-wrap">

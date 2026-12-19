@@ -30,6 +30,7 @@ export default function Login() {
   const [adminPasskey, setAdminPasskey] = useState("");
   const [showAdminPasskey, setShowAdminPasskey] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -52,6 +53,11 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (isSignup && !acceptedPolicies) {
+      setError("Please accept the Terms & Conditions, Privacy Policy, and Refund Policy to create your account.");
+      return;
+    }
 
     // SuperAdmin Security Passkey Validation
     if (requiresPasskey) {
@@ -542,6 +548,32 @@ export default function Login() {
             </div>
           </div>
 
+          {isSignup && (
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-gray-50 border border-gray-200 text-[11px] text-gray-600 leading-snug cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={acceptedPolicies}
+                onChange={(e) => setAcceptedPolicies(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-orange-600 rounded cursor-pointer shrink-0"
+              />
+              <span>
+                I accept MESSTA&rsquo;s{" "}
+                <Link to="/terms" className="text-orange-600 font-semibold hover:underline">
+                  Terms &amp; Conditions
+                </Link>
+                ,{" "}
+                <Link to="/privacy" className="text-orange-600 font-semibold hover:underline">
+                  Privacy Policy
+                </Link>{" "}
+                and{" "}
+                <Link to="/refund-policy" className="text-orange-600 font-semibold hover:underline">
+                  Non-Refundable Pass Policy
+                </Link>
+                .
+              </span>
+            </label>
+          )}
+
           <button
             type="submit"
             disabled={loading}
@@ -558,6 +590,24 @@ export default function Login() {
               <span>Sign In to Messta</span>
             )}
           </button>
+
+          {!isSignup && (
+            <p className="text-[11px] text-center text-gray-500 leading-snug">
+              By continuing, you agree to MESSTA&rsquo;s{" "}
+              <Link to="/terms" className="text-orange-600 font-semibold hover:underline">
+                Terms
+              </Link>
+              ,{" "}
+              <Link to="/privacy" className="text-orange-600 font-semibold hover:underline">
+                Privacy Policy
+              </Link>{" "}
+              &amp;{" "}
+              <Link to="/refund-policy" className="text-orange-600 font-semibold hover:underline">
+                Refund Policy
+              </Link>
+              .
+            </p>
+          )}
         </form>
 
         {/* ── FOOTER TOGGLE & CAMPUS LINK ── */}
