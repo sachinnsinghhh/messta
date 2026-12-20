@@ -92,9 +92,6 @@ export default function OwnerFinance() {
           <h1 className="text-2xl font-black text-stone-900 tracking-tight">
             Sales & Income Dashboard
           </h1>
-          <p className="text-xs text-stone-500 max-w-2xl">
-            Real-time sales from daily thali walk-ins and student monthly passes. Simple, transparent tracking of what you sold, what was received, and what you earned.
-          </p>
         </div>
 
         {/* Filter Controls: Outlet, Mode, and Month Selector */}
