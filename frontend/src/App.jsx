@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
+import SplashScreen from "./components/SplashScreen";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import FindMess from "./pages/FindMess";
@@ -59,6 +60,7 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
           <PwaProvider>
+            <SplashScreen />
             <Layout>
               <Routes>
             {/* First Screen Gateway: redirects to Login if unauthenticated */}

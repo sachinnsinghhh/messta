@@ -532,3 +532,67 @@ body {
   }
 }
 
+/* ── LAUNCH SPLASH SCREEN ANIMATIONS ── */
+@keyframes splashLogoPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.58) translateY(14px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes splashTextRise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splashRingExpand {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes splashProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.splash-logo-pop {
+  animation: splashLogoPop 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.splash-text-rise {
+  opacity: 0;
+  animation: splashTextRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
+}
+
+.splash-ring {
+  animation: splashRingExpand 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
+}
+
+.splash-progress {
+  animation: splashProgressFill 1.05s cubic-bezier(0.4, 0, 0.2, 1) 0.12s forwards;
+}
+
