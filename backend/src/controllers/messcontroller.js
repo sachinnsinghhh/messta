@@ -1053,9 +1053,17 @@ exports.getAdvanceHeadcount = async (req, res) => {
 
 // @desc    Update mess cut-off times and ration formulas
 // @route   PUT /api/mess/:id/advance-config
-// @access  Mess Owner
+// @access  SuperAdmin / Mess Owner Admin Only
 exports.updateAdvanceBookingConfig = async (req, res) => {
   try {
+    const adminKey = req.headers["x-admin-key"] || req.body?.adminKey;
+    if (!checkAdminKey(adminKey)) {
+      return res.status(403).json({
+        success: false,
+        message: "403 Forbidden: SuperAdmin credentials required to modify cut-off timings.",
+      });
+    }
+
     const { id } = req.params;
     const { lunchCutOffTime, dinnerCutOffTime, dinnerCutOffDay, rationPerHead } = req.body;
 

@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { useActiveMess } from "../context/useActiveMess";
+import { getStoredAdminKey } from "../config/adminSecurity";
 
 const CATEGORY_DEFAULTS = {
   "Veg": {
@@ -32,7 +33,8 @@ const CATEGORY_DEFAULTS = {
 };
 
 export default function OwnerMeals() {
-  const { currentUser } = useAuth();
+  const { currentUser, activeRole } = useAuth();
+  const isMessAdmin = activeRole === "admin";
   const {
     allMesses,
     activeMessId,
@@ -175,12 +177,15 @@ export default function OwnerMeals() {
   }, [activeMessId, activeTab]);
 
   const handleSaveCutOffConfig = async () => {
-    if (!activeMessId) return;
+    if (!activeMessId || !isMessAdmin) return;
     try {
       setSavingCutOff(true);
       const res = await fetch(`${API_BASE_URL}/api/mess/${activeMessId}/advance-config`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": getStoredAdminKey(),
+        },
         body: JSON.stringify({
           lunchCutOffTime: editLunchCutOff,
           dinnerCutOffTime: editDinnerCutOff,
@@ -779,7 +784,8 @@ export default function OwnerMeals() {
           {/* ══════════════════════════════════════════════════════════════ */}
           <div className="pt-6 border-t border-stone-200 space-y-6">
           
-          {/* Header Card with Cut-Off Status */}
+          {/* Header Card with Cut-Off Status (Admin / Mess Owner Admin Only) */}
+          {isMessAdmin && (
           <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
@@ -861,6 +867,7 @@ export default function OwnerMeals() {
               </div>
             </div>
           </div>
+          )}
 
           {/* 4 Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1010,8 +1017,8 @@ export default function OwnerMeals() {
           </div>
           </div>
 
-          {/* ── MODAL: EDIT CUT-OFF DEADLINE TIMES ── */}
-          {showCutOffModal && (
+          {/* ── MODAL: EDIT CUT-OFF DEADLINE TIMES (ADMIN ONLY) ── */}
+          {isMessAdmin && showCutOffModal && (
             <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-200">
               <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 pb-safe shadow-2xl border border-stone-200 space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200">
                 <div className="flex items-center justify-between border-b border-stone-100 pb-3">
