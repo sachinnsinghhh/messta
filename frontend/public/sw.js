@@ -1,5 +1,5 @@
 // Messta Service Worker: PWA Direct Install Engine & Web Push
-const CACHE_NAME = "messta-cache-v2";
+const CACHE_NAME = "messta-cache-v3";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -67,7 +67,7 @@ self.addEventListener("push", (event) => {
   let data = {
     title: "Messta Dining Alert",
     body: "Check your meal ticket and counter pickup status.",
-    icon: "/messta-icon.png",
+    icon: "/icon-192.png",
     badge: "/messta-icon.png",
     url: "/profile",
   };
@@ -82,7 +82,7 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: data.body,
-    icon: data.icon || "/messta-icon.png",
+    icon: data.icon || "/icon-192.png",
     badge: data.badge || "/messta-icon.png",
     tag: data.tag || "messta-notification",
     vibrate: [200, 100, 200],
