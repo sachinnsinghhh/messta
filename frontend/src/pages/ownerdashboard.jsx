@@ -1201,28 +1201,6 @@ export default function OwnerDashboard() {
               </div>
             </div>
 
-            {/* Active Counter Status Bar */}
-            <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 flex items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-orange-600 text-white font-medium flex items-center justify-center shrink-0 text-xs">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] font-medium text-stone-400 block">
-                    Station:
-                  </span>
-                  <span className="font-semibold text-stone-900 text-xs">
-                    Counter Desk &bull; Scanner Active
-                  </span>
-                </div>
-              </div>
-              <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                7-Gate Protected
-              </span>
-            </div>
-
             {/* Express Auto-Serve Toggle (Confirm vs Rush-Hour 1-Scan Mode) */}
             <div className="flex items-center justify-between gap-3 px-3 py-2 bg-stone-50 rounded-xl border border-stone-200/80 text-xs">
               <div className="min-w-0">
