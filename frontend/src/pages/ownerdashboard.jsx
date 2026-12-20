@@ -72,6 +72,7 @@ export default function OwnerDashboard() {
   const [lastRedeemedBanner, setLastRedeemedBanner] = useState(null);
   const [scanAuditLogs, setScanAuditLogs] = useState([]);
   const [showAuditLog, setShowAuditLog] = useState(false);
+  const [showMessCollection, setShowMessCollection] = useState(false);
 
   const html5QrScannerRef = useRef(null);
   const lastProcessedScanRef = useRef({ text: "", time: 0 });
@@ -1031,26 +1032,50 @@ export default function OwnerDashboard() {
       )}
 
       {/* ── MESS OUTLETS COLLECTION SECTION ── */}
-      <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setShowMessCollection((v) => !v)}
+          aria-expanded={showMessCollection}
+          className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
                 Outlets Directory
               </span>
               <span className="text-[11px] font-bold bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-md">
                 {allMesses.length} {allMesses.length === 1 ? "Mess" : "Messes"} in Collection
               </span>
+              {!showMessCollection && activeMess?.name && (
+                <span className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md">
+                  Active: {activeMess.name}
+                </span>
+              )}
             </div>
             <h2 className="text-lg font-bold text-stone-900 tracking-tight mt-0.5">
               Mess Collection
             </h2>
-            <p className="text-xs text-stone-500">
-              All your registered mess outlets. Click on any outlet to switch the counter or edit its details.
-            </p>
+            {showMessCollection && (
+              <p className="text-xs text-stone-500">
+                All your registered mess outlets. Click on any outlet to switch the counter or edit its details.
+              </p>
+            )}
           </div>
-        </div>
+          <span className="w-7 h-7 rounded-lg bg-stone-100 text-stone-600 flex items-center justify-center shrink-0">
+            <svg
+              className={`w-4 h-4 transition-transform duration-200 ${showMessCollection ? "rotate-180" : ""}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </span>
+        </button>
 
+        {showMessCollection && (
+          <div className="mt-4">
         {allMesses.length === 0 ? (
           <div className="p-8 text-center border-2 border-dashed border-stone-200 rounded-xl bg-stone-50/50 space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mx-auto text-xl">
@@ -1185,6 +1210,8 @@ export default function OwnerDashboard() {
                 </div>
               );
             })}
+          </div>
+        )}
           </div>
         )}
       </div>
