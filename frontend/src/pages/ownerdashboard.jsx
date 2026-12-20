@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "../config/api";
 import { useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import { useAuth } from "../context/useAuth";
 import { useActiveMess } from "../context/useActiveMess";
@@ -8,6 +9,8 @@ import { getStoredAdminKey } from "../config/adminSecurity";
 export default function OwnerDashboard() {
   const { currentUser, activeRole } = useAuth();
   const isSuperAdmin = activeRole === "admin";
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const {
     allMesses,
@@ -72,6 +75,25 @@ export default function OwnerDashboard() {
 
   const html5QrScannerRef = useRef(null);
   const lastProcessedScanRef = useRef({ text: "", time: 0 });
+  const scannerCardRef = useRef(null);
+  const [scannerScrollTick, setScannerScrollTick] = useState(0);
+
+  // Auto-open live camera scanner when launched from mobile footer quick-scan button
+  useEffect(() => {
+    if (!location.state?.openScannerAt) return;
+    setCameraError("");
+    setIsCameraActive(true);
+    setScannerScrollTick((n) => n + 1);
+    navigate(location.pathname, { replace: true, state: {} });
+  }, [location.state?.openScannerAt, location.pathname, navigate]);
+
+  useEffect(() => {
+    if (scannerScrollTick === 0) return;
+    const timer = setTimeout(() => {
+      scannerCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [scannerScrollTick]);
 
   // Live Orders Queue
   const [orders, setOrders] = useState([]);
@@ -1173,7 +1195,7 @@ export default function OwnerDashboard() {
         
         {/* LEFT COLUMN: COUNTER TOKEN & QR SCANNER */}
         <div className="lg:col-span-6 space-y-6">
-          <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-5">
+          <div ref={scannerCardRef} className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">

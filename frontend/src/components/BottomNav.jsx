@@ -1,14 +1,16 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 
 export default function BottomNav() {
   const { currentUser, activeRole } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   if (!currentUser || location.pathname === "/login") return null;
 
   const isOwnerPortal = activeRole === "owner" || location.pathname.startsWith("/owner");
   const isAdminPortal = activeRole === "admin" && !isOwnerPortal;
+  const showOwnerQuickScan = activeRole === "owner";
 
   const ownerTabs = [
     {
@@ -141,37 +143,74 @@ export default function BottomNav() {
 
   const tabs = isOwnerPortal ? ownerTabs : isAdminPortal ? adminTabs : userTabs;
 
+  const renderTab = (tab) => (
+    <Link
+      key={tab.to + tab.label}
+      to={tab.to}
+      style={{
+        color: tab.active
+          ? isAdminPortal
+            ? "#9333EA"
+            : "var(--brand-primary)"
+          : "var(--text-secondary)",
+      }}
+      className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors active:scale-95"
+    >
+      {tab.active && (
+        <span
+          style={{ backgroundColor: isAdminPortal ? "#9333EA" : "var(--brand-primary)" }}
+          className="absolute top-0 w-10 h-0.5 rounded-b-full"
+        />
+      )}
+      {tab.icon(tab.active)}
+      <span className="leading-none mt-0.5">{tab.label}</span>
+    </Link>
+  );
+
   return (
     <nav
       aria-label="Mobile Navigation"
       style={{ backgroundColor: "var(--nav-bg)", borderColor: "var(--border-subtle)" }}
       className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t shadow-[0_-4px_20px_rgba(0,0,0,0.08)] pb-safe"
     >
-      <div className="grid grid-cols-4 h-15">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.to + tab.label}
-            to={tab.to}
-            style={{
-              color: tab.active
-                ? isAdminPortal
-                  ? "#9333EA"
-                  : "var(--brand-primary)"
-                : "var(--text-secondary)",
-            }}
-            className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors active:scale-95"
+      {showOwnerQuickScan ? (
+        <div className="grid grid-cols-5 h-15">
+          {ownerTabs.slice(0, 2).map(renderTab)}
+
+          <button
+            type="button"
+            onClick={() => navigate("/owner", { state: { openScannerAt: Date.now() } })}
+            aria-label="Open Camera QR Scanner"
+            className="relative flex flex-col items-center justify-end pb-1.5 active:scale-95 transition-transform cursor-pointer group"
           >
-            {tab.active && (
-              <span
-                style={{ backgroundColor: isAdminPortal ? "#9333EA" : "var(--brand-primary)" }}
-                className="absolute top-0 w-10 h-0.5 rounded-b-full"
-              />
-            )}
-            {tab.icon(tab.active)}
-            <span className="leading-none mt-0.5">{tab.label}</span>
-          </Link>
-        ))}
-      </div>
+            <span
+              style={{
+                backgroundColor: "var(--brand-primary)",
+                borderColor: "var(--nav-bg)",
+                boxShadow: "0 8px 20px rgba(0, 0, 0, 0.22)",
+              }}
+              className="-mt-6 w-14 h-14 rounded-full border-4 text-white flex items-center justify-center transition-transform group-hover:scale-105"
+            >
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.1} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.1} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </span>
+            <span
+              style={{ color: "var(--brand-primary)" }}
+              className="text-[10px] font-extrabold leading-none mt-0.5 tracking-tight"
+            >
+              Scan QR
+            </span>
+          </button>
+
+          {ownerTabs.slice(2).map(renderTab)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-4 h-15">
+          {tabs.map(renderTab)}
+        </div>
+      )}
     </nav>
   );
 }
