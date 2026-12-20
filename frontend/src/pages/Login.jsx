@@ -12,19 +12,10 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  // Track selected portal from 3 primary tabs: "user" (Student), "owner" (Mess Owner), or "admin" (SuperAdmin Portal)
+  // Track selected portal from 3 primary tabs: "user" (User Login), "owner" (Mess Owner), or "admin" (Admin Login)
   const [selectedPortal, setSelectedPortal] = useState("owner");
-  // Sub-selector inside Mess Owner portal: "owner" (Normal Mess Owner) or "admin_in_owner" (SuperAdmin in Mess Owner Portal)
-  const [messMode, setMessMode] = useState("owner");
 
-  const role =
-    selectedPortal === "user"
-      ? "user"
-      : selectedPortal === "admin"
-      ? "admin"
-      : messMode === "admin_in_owner"
-      ? "admin"
-      : "owner";
+  const role = selectedPortal;
   const requiresPasskey = role === "admin";
 
   const [adminPasskey, setAdminPasskey] = useState("");
@@ -59,10 +50,10 @@ export default function Login() {
       return;
     }
 
-    // SuperAdmin Security Passkey Validation
+    // Admin Security Passkey Validation
     if (requiresPasskey) {
       if (adminPasskey.trim() !== SUPER_ADMIN_KEY) {
-        setError("Invalid Platform Master Security Key. Access restricted to authorized Messta personnel.");
+        setError("Invalid Admin Security Key. Access restricted to authorized Messta personnel.");
         return;
       }
       try {
@@ -111,7 +102,7 @@ export default function Login() {
 
     if (requiresPasskey) {
       if (adminPasskey.trim() !== SUPER_ADMIN_KEY) {
-        setError("Platform Master Security Key required to sign in with Google as SuperAdmin.");
+        setError("Admin Security Key required to sign in with Google as Admin.");
         return;
       }
       try {
@@ -231,7 +222,7 @@ export default function Login() {
           <div className="flex items-center justify-between text-xs">
             <label className="font-bold text-gray-700">Select Account Type</label>
             <span className="text-[10px] font-semibold text-orange-600 uppercase tracking-wide">
-              {selectedPortal === "user" ? "User Login" : selectedPortal === "admin" ? "Admin" : "Mess Partner"}
+              {selectedPortal === "user" ? "User Login" : selectedPortal === "admin" ? "Admin Login" : "Mess Partner"}
             </span>
           </div>
 
@@ -240,10 +231,7 @@ export default function Login() {
             {/* Student Card */}
             <button
               type="button"
-              onClick={() => {
-                setSelectedPortal("user");
-                setMessMode("owner");
-              }}
+              onClick={() => setSelectedPortal("user")}
               className={`p-3 rounded-2xl border text-left transition-all duration-150 flex flex-col justify-between cursor-pointer ${
                 selectedPortal === "user"
                   ? "border-orange-500 bg-orange-50/60 ring-2 ring-orange-500/20 text-gray-900 shadow-xs"
@@ -323,98 +311,13 @@ export default function Login() {
                 </div>
               </div>
               <div>
-                <span className="font-bold text-xs block text-gray-900">Admin</span>
+                <span className="font-bold text-xs block text-gray-900">Admin Login</span>
                 <span className="text-[10px] text-gray-500 block leading-tight">Platform</span>
               </div>
             </button>
           </div>
 
-          {/* ── MESS OWNER SUB-MODE SELECTOR: STANDARD OWNER vs. SUPERADMIN ── */}
-          {selectedPortal === "owner" && (
-            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-3 space-y-2.5 animate-in fade-in duration-150">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-gray-700">Mess Portal Role</span>
-                <span className="text-[10px] font-semibold text-gray-500">
-                  {messMode === "owner" ? "Assigned Canteen" : "SuperAdmin Key Required"}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMessMode("owner")}
-                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                    messMode === "owner"
-                      ? "bg-white border-orange-500 text-gray-900 shadow-xs ring-1 ring-orange-500/20"
-                      : "bg-white/70 border-gray-200 text-gray-500 hover:bg-white"
-                  }`}
-                >
-                  <span className="text-xs font-bold block text-gray-900">Standard Owner</span>
-                  <p className="text-[10px] text-gray-500 mt-0.5 leading-snug">
-                    Manage your branch.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMessMode("admin_in_owner")}
-                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                    messMode === "admin_in_owner"
-                      ? "bg-white border-gray-900 text-gray-900 shadow-xs ring-1 ring-gray-900/20"
-                      : "bg-white/70 border-gray-200 text-gray-500 hover:bg-white"
-                  }`}
-                >
-                  <span className="text-xs font-bold block text-gray-900">SuperAdmin</span>
-                  <p className="text-[10px] text-gray-500 mt-0.5 leading-snug">
-                    Manage all outlets.
-                  </p>
-                </button>
-              </div>
-
-              {/* Master Security Key Input inside Mess Owner Portal */}
-              {messMode === "admin_in_owner" && (
-                <div className="bg-white border border-gray-300 rounded-xl p-3 space-y-1.5 text-xs animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-gray-800">
-                      Master Security Key
-                    </label>
-                    <span className="text-[10px] text-purple-700 bg-purple-50 px-2 py-0.5 rounded font-semibold">
-                      SuperAdmin Passkey
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type={showAdminPasskey ? "text" : "password"}
-                      value={adminPasskey}
-                      onChange={(e) => setAdminPasskey(e.target.value)}
-                      placeholder="Enter Master Security Key..."
-                      className="w-full px-3 py-2 pr-10 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-mono text-gray-900 transition"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAdminPasskey(!showAdminPasskey)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-1 cursor-pointer"
-                      title={showAdminPasskey ? "Hide key" : "Show key"}
-                      aria-label={showAdminPasskey ? "Hide key" : "Show key"}
-                    >
-                      {showAdminPasskey ? (
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                        </svg>
-                      ) : (
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ── FOR SUPERADMIN PORTAL: DIRECT PASSKEY GATE ── */}
+          {/* ── FOR ADMIN LOGIN: DIRECT PASSKEY GATE ── */}
           {selectedPortal === "admin" && (
             <div className="bg-gray-50 border border-gray-200 rounded-2xl p-3 space-y-1.5 text-xs animate-in fade-in duration-150">
               <label className="block text-xs font-bold text-gray-800">

@@ -128,6 +128,18 @@ export default function Navbar() {
                   >
                     Verifications
                   </Link>
+                  <Link
+                    to="/owner/meals"
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-600 hover:text-orange-600 hover:bg-orange-50 transition-colors"
+                  >
+                    Mess Menus
+                  </Link>
+                  <Link
+                    to="/owner"
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-600 hover:text-orange-600 hover:bg-orange-50 transition-colors"
+                  >
+                    Live Counter
+                  </Link>
                 </>
               ) : (
                 <>
