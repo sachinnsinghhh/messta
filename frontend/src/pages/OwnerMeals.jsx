@@ -869,65 +869,28 @@ export default function OwnerMeals() {
           </div>
           )}
 
-          {/* 4 Metric Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-xs space-y-1">
-              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-                Total Confirmed
-              </span>
-              <div className="text-2xl font-bold text-stone-900">
-                {headcountData?.headcount?.total || 0} <span className="text-xs font-normal text-stone-500">diners</span>
-              </div>
-              <p className="text-[11px] text-stone-400">Total reserved for tomorrow</p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-xs space-y-1">
-              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-                Session Breakdown
-              </span>
-              <div className="text-xl font-bold text-stone-900 flex items-center gap-2">
-                <span>☀️ {headcountData?.headcount?.lunchCount || 0}</span>
-                <span className="text-stone-300">•</span>
-                <span>🌙 {headcountData?.headcount?.dinnerCount || 0}</span>
-              </div>
-              <p className="text-[11px] text-stone-400">Lunch vs. Dinner</p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-xs space-y-1">
-              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-                Pass vs Walk-in
-              </span>
-              <div className="text-xl font-bold text-stone-900 flex items-center gap-2">
-                <span className="text-emerald-700 font-semibold">{headcountData?.headcount?.membershipCount || 0} Pass</span>
-                <span className="text-stone-300">•</span>
-                <span className="text-orange-600 font-semibold">{headcountData?.headcount?.perPlateCount || 0} Walk-in</span>
-              </div>
-              <p className="text-[11px] text-stone-400">Passholders vs Prepaid</p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-xs space-y-1">
-              <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-                Dietary Preference
-              </span>
-              <div className="text-xl font-bold text-stone-900 flex items-center gap-2">
-                <span className="text-emerald-700 font-semibold">🌱 {headcountData?.headcount?.vegCount || 0}</span>
-                <span className="text-stone-300">•</span>
-                <span className="text-rose-600 font-semibold">🍗 {headcountData?.headcount?.nonVegCount || 0}</span>
-              </div>
-              <p className="text-[11px] text-stone-400">Veg vs Non-Veg</p>
-            </div>
-          </div>
-
-          {/* ── TOMORROW'S CONFIRMED DINERS MANIFEST ── */}
-          <div className="bg-white rounded-2xl border border-stone-200 shadow-xs p-6 space-y-4">
-            <div className="flex items-center justify-between">
+          {/* ── UNIFIED TOMORROW'S CONFIRMED DINERS SUMMARY & ROSTER ── */}
+          <div className="bg-white rounded-2xl border border-stone-200 shadow-xs p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h4 className="font-bold text-stone-900 text-sm">Tomorrow&apos;s Confirmed Diners Roster</h4>
-                <p className="text-[11px] text-stone-500">Real-time attendance roster of passholders and prepaid walk-ins</p>
+                <h4 className="font-bold text-stone-900 text-sm sm:text-base">
+                  Tomorrow&apos;s Confirmed Diners
+                </h4>
+                <p className="text-[11px] text-stone-500">
+                  Real-time attendance roster of confirmed passholders and walk-ins.
+                </p>
               </div>
-              <span className="text-xs font-mono font-bold text-stone-600 bg-stone-100 px-2.5 py-1 rounded-lg">
-                {headcountData?.diners?.length || 0} registered
-              </span>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <span className="px-3 py-1.5 rounded-xl bg-stone-900 text-white font-bold">
+                  {headcountData?.headcount?.total || 0} Total
+                </span>
+                <span className="px-3 py-1.5 rounded-xl bg-stone-100 text-stone-800 border border-stone-200">
+                  ☀️ {headcountData?.headcount?.lunchCount || 0} Lunch
+                </span>
+                <span className="px-3 py-1.5 rounded-xl bg-stone-100 text-stone-800 border border-stone-200">
+                  🌙 {headcountData?.headcount?.dinnerCount || 0} Dinner
+                </span>
+              </div>
             </div>
 
             {/* Mobile Cards for Tomorrow's Diners */}
