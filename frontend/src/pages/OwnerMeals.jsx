@@ -87,7 +87,6 @@ export default function OwnerMeals() {
   const [newSpreadName, setNewSpreadName] = useState("Morning Breakfast");
   const [newSpreadIcon, setNewSpreadIcon] = useState("🌅");
   const [newSpreadTiming, setNewSpreadTiming] = useState("07:30 AM – 10:30 AM");
-  const [newSpreadDescription, setNewSpreadDescription] = useState("Poha, Upma, Idli-Vada, Parathas & Hot Chai");
   const [newSpreadCapacity, setNewSpreadCapacity] = useState(30);
 
   // Sync activeMess timeSlots and mealSpreads whenever activeMess changes
@@ -368,7 +367,7 @@ export default function OwnerMeals() {
       name: newSpreadName.trim(),
       icon: newSpreadIcon || "🍽️",
       timing: newSpreadTiming || "Flexible Hours",
-      description: newSpreadDescription || `Freshly prepared ${newSpreadName.trim()} courses & sides.`,
+      description: `Freshly prepared ${newSpreadName.trim()} courses & sides.`,
     };
 
     const starterSlots = [
@@ -1397,7 +1396,6 @@ export default function OwnerMeals() {
                     setNewSpreadName("Morning Breakfast");
                     setNewSpreadIcon("🌅");
                     setNewSpreadTiming("07:30 AM – 10:30 AM");
-                    setNewSpreadDescription("Poha, Upma, Idli, Parathas & Hot Chai");
                     setNewSpreadCapacity(30);
                   }}
                   className="p-2.5 rounded-xl border border-amber-200 bg-amber-50/50 hover:bg-amber-100/70 text-left transition flex items-center gap-2"
@@ -1415,7 +1413,6 @@ export default function OwnerMeals() {
                     setNewSpreadName("Evening Snacks & Tea");
                     setNewSpreadIcon("☕");
                     setNewSpreadTiming("04:30 PM – 06:30 PM");
-                    setNewSpreadDescription("Samosas, Sandwiches, Vada Pav & Tea");
                     setNewSpreadCapacity(25);
                   }}
                   className="p-2.5 rounded-xl border border-orange-200 bg-orange-50/50 hover:bg-orange-100/70 text-left transition flex items-center gap-2"
@@ -1433,7 +1430,6 @@ export default function OwnerMeals() {
                     setNewSpreadName("Midnight Canteen");
                     setNewSpreadIcon("🌙");
                     setNewSpreadTiming("11:00 PM – 02:00 AM");
-                    setNewSpreadDescription("Late night Maggi, Fried Rice, Rolls & Coffee");
                     setNewSpreadCapacity(20);
                   }}
                   className="p-2.5 rounded-xl border border-purple-200 bg-purple-50/50 hover:bg-purple-100/70 text-left transition flex items-center gap-2"
@@ -1451,7 +1447,6 @@ export default function OwnerMeals() {
                     setNewSpreadName("Sunday Brunch");
                     setNewSpreadIcon("🥞");
                     setNewSpreadTiming("10:00 AM – 02:00 PM");
-                    setNewSpreadDescription("Special weekend brunch spread & desserts");
                     setNewSpreadCapacity(35);
                   }}
                   className="p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/70 text-left transition flex items-center gap-2"
@@ -1509,41 +1504,17 @@ export default function OwnerMeals() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-gray-700 mb-1">
-                    Default Seat Capacity
-                  </label>
-                  <input
-                    type="number"
-                    min="5"
-                    max="300"
-                    value={newSpreadCapacity}
-                    onChange={(e) => setNewSpreadCapacity(Number(e.target.value))}
-                    className="w-full p-2.5 text-xs bg-gray-50 border border-gray-300 rounded-xl font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-gray-700 mb-1">
-                    Auto-Generate Slots
-                  </label>
-                  <div className="p-2.5 bg-gray-50 rounded-xl border border-gray-200 text-[11px] font-semibold text-gray-600 flex items-center gap-1.5">
-                    <span>⚡</span>
-                    <span>2 starter 30-min intervals</span>
-                  </div>
-                </div>
-              </div>
-
               <div>
                 <label className="block text-[10px] font-bold uppercase text-gray-700 mb-1">
-                  Spread Description (Optional)
+                  Default Seat Capacity
                 </label>
                 <input
-                  type="text"
-                  value={newSpreadDescription}
-                  onChange={(e) => setNewSpreadDescription(e.target.value)}
-                  placeholder="e.g. Freshly cooked breakfast with tea or filter coffee"
-                  className="w-full p-2.5 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-orange-500"
+                  type="number"
+                  min="5"
+                  max="300"
+                  value={newSpreadCapacity}
+                  onChange={(e) => setNewSpreadCapacity(Number(e.target.value))}
+                  className="w-full p-2.5 text-xs bg-gray-50 border border-gray-300 rounded-xl font-bold"
                 />
               </div>
 
