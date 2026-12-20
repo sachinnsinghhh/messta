@@ -13,6 +13,7 @@ export default function OwnerFinance() {
   const [loading, setLoading] = useState(true);
   const [financeData, setFinanceData] = useState(null);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   // Generate Month Options for past 18 months
   const monthOptions = useMemo(() => {
@@ -272,16 +273,40 @@ export default function OwnerFinance() {
       {/* ── DAY-BY-DAY BREAKDOWN TABLE ── */}
       <div className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
         
-        {/* Table Header */}
-        <div className="p-4 border-b border-stone-200 flex items-center justify-between bg-stone-50/50">
-          <div className="flex items-center gap-2">
+        {/* Table Header / Dropdown Toggle */}
+        <button
+          type="button"
+          onClick={() => setShowBreakdown((prev) => !prev)}
+          aria-expanded={showBreakdown}
+          className={`w-full p-4 flex items-center justify-between gap-3 bg-stone-50/50 hover:bg-stone-100/70 transition text-left cursor-pointer ${
+            showBreakdown ? "border-b border-stone-200" : ""
+          }`}
+        >
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
             <span className="text-sm font-bold text-stone-900">📅 Day-by-Day Sales Breakdown</span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-orange-100 text-orange-700">
               {dailyBreakdown.length} days
             </span>
+            {!showBreakdown && summary && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                ₹{Number(summary?.totalNetEarned || 0).toLocaleString("en-IN")} net
+              </span>
+            )}
           </div>
-        </div>
+          <span className="w-7 h-7 rounded-lg bg-stone-100 text-stone-600 flex items-center justify-center shrink-0">
+            <svg
+              className={`w-4 h-4 transition-transform duration-200 ${showBreakdown ? "rotate-180" : ""}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </span>
+        </button>
 
+        {showBreakdown && (
+          <>
         {/* Table / Mobile Cards Content */}
         <div className="md:hidden divide-y divide-stone-100">
           {dailyBreakdown.length === 0 ? (
@@ -376,6 +401,8 @@ export default function OwnerFinance() {
             </table>
           )}
         </div>
+          </>
+        )}
 
       </div>
 
