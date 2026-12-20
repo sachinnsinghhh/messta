@@ -4,6 +4,41 @@ import { useAuth } from "../context/useAuth";
 import { useActiveMess } from "../context/useActiveMess";
 import { calculateMembershipPricing } from "../utils/membershipPricing";
 
+function CollapsibleCard({ title, subtitle, badge, isOpenOnMobile, onToggle, children }) {
+  return (
+    <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-gray-200/80 shadow-xs">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full flex items-center justify-between gap-3 text-left lg:cursor-default cursor-pointer"
+        aria-expanded={isOpenOnMobile}
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-base sm:text-lg font-bold text-gray-900">{title}</h2>
+            {badge}
+          </div>
+          {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+        </div>
+        <span className="lg:hidden w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center shrink-0">
+          <svg
+            className={`w-4 h-4 transition-transform duration-200 ${isOpenOnMobile ? "rotate-180" : ""}`}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </span>
+      </button>
+
+      <div className={`${isOpenOnMobile ? "block" : "hidden"} lg:block mt-4 space-y-4`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function OwnerMemberships() {
   const { currentUser } = useAuth();
   const {
@@ -37,6 +72,17 @@ export default function OwnerMemberships() {
   const [actionLoading, setActionLoading] = useState(false);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
   const [reloadTrigger, setReloadTrigger] = useState(0);
+
+  // Mobile accordion dropdown states (desktop lg+ always displays all cards open)
+  const [mobileOpen, setMobileOpen] = useState({
+    crm: true,
+    plans: false,
+    createPlan: false,
+    announcements: false,
+  });
+  const toggleMobileSection = (key) => {
+    setMobileOpen((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
 
   // Load plans, subscribers, and broadcasts for active outlet via async effect
@@ -298,22 +344,24 @@ export default function OwnerMemberships() {
         </div>
       )}
 
-      {/* ── CORE 2-COLUMN LAYOUT: PLAN CREATOR & CRM ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      {/* ── CORE 2-COLUMN LAYOUT: PLAN CREATOR & CRM (Mobile puts Subscribers/Plans first) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8">
         
         {/* LEFT COLUMN: FLEXIBLE MEMBERSHIP PLAN CREATOR & COMMUNITY BROADCAST */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-4 lg:space-y-6 order-2 lg:order-1">
           
           {/* 1. FLEXIBLE MEMBERSHIP PLAN CREATOR */}
-          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-gray-200/80 shadow-xs space-y-4">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-gray-900">
-                Create Membership Plan
-              </h2>
-              <p className="text-xs text-gray-500">
-                Set your plan cost and token count.
-              </p>
-            </div>
+          <CollapsibleCard
+            title="Create Membership Plan"
+            subtitle="Set your plan cost and token count."
+            badge={
+              <span className="lg:hidden text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200">
+                + New Plan
+              </span>
+            }
+            isOpenOnMobile={mobileOpen.createPlan}
+            onToggle={() => toggleMobileSection("createPlan")}
+          >
 
             <form onSubmit={handleCreatePlan} className="space-y-4">
               <div>
@@ -440,18 +488,20 @@ export default function OwnerMemberships() {
                 {actionLoading ? "Publishing Plan..." : "Publish Membership Plan ✨"}
               </button>
             </form>
-          </div>
+          </CollapsibleCard>
 
           {/* 2. DAILY COMMUNITY BROADCAST */}
-          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-gray-200/80 shadow-xs space-y-4">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-gray-900">
-                Announcements
-              </h2>
-              <p className="text-xs text-gray-500">
-                Send updates to active pass holders.
-              </p>
-            </div>
+          <CollapsibleCard
+            title="Announcements"
+            subtitle="Send updates to active pass holders."
+            badge={
+              <span className="lg:hidden text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-700">
+                {broadcasts.length} sent
+              </span>
+            }
+            isOpenOnMobile={mobileOpen.announcements}
+            onToggle={() => toggleMobileSection("announcements")}
+          >
 
             <form onSubmit={handleSendBroadcast} className="space-y-3">
               <div className="flex gap-2">
@@ -508,47 +558,45 @@ export default function OwnerMemberships() {
                 )}
               </div>
             </div>
-          </div>
+          </CollapsibleCard>
 
         </div>
 
         {/* RIGHT COLUMN: SUBSCRIBER CRM TABLE & PUBLISHED PLANS */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-4 lg:space-y-6 order-1 lg:order-2">
           
           {/* 3. SUBSCRIBER CRM TABLE (Live Searchable + Token Meter) */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-gray-200/80 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md">
-                  Active Pass Holders
-                </span>
-                <h2 className="text-lg font-black text-gray-900 mt-1">
-                  Community CRM & Subscriber Table
-                </h2>
-                <p className="text-xs text-gray-500">Live monitoring of remaining tokens vs. plan allocation.</p>
-              </div>
+          <CollapsibleCard
+            title="Community CRM & Subscribers"
+            subtitle="Live monitoring of remaining tokens vs. plan allocation."
+            badge={
+              <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md border border-orange-200">
+                {subscribers.length} Passes
+              </span>
+            }
+            isOpenOnMobile={mobileOpen.crm}
+            onToggle={() => toggleMobileSection("crm")}
+          >
+            {/* Filters & Search */}
+            <div className="flex items-center gap-2 w-full">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="p-2 text-xs bg-gray-50 border border-gray-300 rounded-xl font-bold text-gray-700"
+              >
+                <option value="all">All Status</option>
+                <option value="active">Active Only</option>
+                <option value="exhausted">Exhausted</option>
+                <option value="paused">Paused</option>
+              </select>
 
-              {/* Filters & Search */}
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="p-2 text-xs bg-gray-50 border border-gray-300 rounded-xl font-bold text-gray-700"
-                >
-                  <option value="all">All Status</option>
-                  <option value="active">Active Only</option>
-                  <option value="exhausted">Exhausted</option>
-                  <option value="paused">Paused</option>
-                </select>
-
-                <input
-                  type="text"
-                  placeholder="Search student, email, pass..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="p-2 text-xs bg-gray-50 border border-gray-300 rounded-xl w-full sm:w-48 focus:bg-white focus:ring-2 focus:ring-orange-500"
-                />
-              </div>
+              <input
+                type="text"
+                placeholder="Search student, email, pass..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="p-2 text-xs bg-gray-50 border border-gray-300 rounded-xl flex-1 focus:bg-white focus:ring-2 focus:ring-orange-500"
+              />
             </div>
 
             {/* Mobile Stacked Cards */}
@@ -716,18 +764,22 @@ export default function OwnerMemberships() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </CollapsibleCard>
 
           {/* 4. PUBLISHED PLANS LIST FOR THIS MESS */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-gray-200/80 shadow-xs space-y-4">
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="text-sm font-extrabold uppercase tracking-wide text-gray-900">
-                  Published Membership Plans ({plans.length})
-                </h3>
-                <p className="text-xs text-gray-500">Live passes available for students to purchase.</p>
-              </div>
-            </div>
+          <CollapsibleCard
+            title={`Published Membership Plans (${plans.length})`}
+            subtitle="Live passes available for students to purchase."
+            badge={
+              plans.length > 0 ? (
+                <span className="lg:hidden text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  ₹{Math.min(...plans.map((p) => Number(p.price) || 0))}–₹{Math.max(...plans.map((p) => Number(p.price) || 0))}
+                </span>
+              ) : null
+            }
+            isOpenOnMobile={mobileOpen.plans}
+            onToggle={() => toggleMobileSection("plans")}
+          >
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {plans.length === 0 ? (
@@ -778,7 +830,7 @@ export default function OwnerMemberships() {
                 })
               )}
             </div>
-          </div>
+          </CollapsibleCard>
 
         </div>
 
