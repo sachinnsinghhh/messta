@@ -94,10 +94,10 @@ export default function Login() {
     } catch (err) {
       if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password") {
         setError(
-          "Invalid email or password. If you originally signed in with Google, please use 'Continue with Google' above. If you don't have an account yet, click 'Create one' below."
+          "Invalid email or password. If you originally signed in with Google, please use 'Continue with Google' above. If you don't have an account yet, switch to 'Create Account' below."
         );
       } else if (err.code === "auth/user-not-found") {
-        setError("No account found with this email. Click 'Create one' below to sign up, or use 'Continue with Google'.");
+        setError("No account found with this email. Switch to 'Create Account' below to sign up, or use 'Continue with Google'.");
       } else if (err.code === "auth/invalid-email") {
         setError("Please enter a valid email address.");
       } else if (err.code === "auth/too-many-requests") {
@@ -140,7 +140,7 @@ export default function Login() {
       } else if (err.code === "auth/too-many-requests") {
         setError("Too many reset requests. Please wait a few minutes and try again.");
       } else if (err.code === "auth/user-not-found") {
-        setError("No account found with this email. Click 'Create one' below to sign up.");
+        setError("No account found with this email. Switch to 'Create Account' to sign up.");
       } else {
         setError(err.message || "Could not send password reset email.");
       }
@@ -450,6 +450,59 @@ export default function Login() {
           <div className="flex-grow border-t border-gray-200" />
         </div>
 
+        {/* ── EMAIL MODE SWITCH (Sign In vs Create Account) ── */}
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl border border-gray-200">
+            <button
+              type="button"
+              onClick={() => {
+                setIsSignup(false);
+                setError("");
+                setResetMessage("");
+              }}
+              className={`py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
+                !isSignup
+                  ? "bg-white text-gray-900 shadow-xs border border-gray-200/80"
+                  : "text-gray-500 hover:text-gray-800"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsSignup(true);
+                setError("");
+                setResetMessage("");
+              }}
+              className={`py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
+                isSignup
+                  ? "bg-orange-600 text-white shadow-xs"
+                  : "text-gray-500 hover:text-gray-800"
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+          {!isSignup && (
+            <p className="text-[11px] text-center text-gray-500">
+              First time with email? Select{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSignup(true);
+                  setError("");
+                  setResetMessage("");
+                }}
+                className="font-semibold text-orange-600 hover:underline cursor-pointer"
+              >
+                Create Account
+              </button>{" "}
+              first.
+            </p>
+          )}
+        </div>
+
         {/* ── EMAIL & PASSWORD FORM ── */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -586,22 +639,8 @@ export default function Login() {
           )}
         </form>
 
-        {/* ── FOOTER TOGGLE & CAMPUS LINK ── */}
+        {/* ── FOOTER LINKS ── */}
         <div className="text-center pt-2 border-t border-gray-100 flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setIsSignup(!isSignup);
-              setError("");
-              setResetMessage("");
-            }}
-            className="text-xs font-semibold text-gray-600 hover:text-orange-600 transition cursor-pointer"
-          >
-            {isSignup
-              ? "Already have an account? Sign in"
-              : "Don't have an account yet? Create one"}
-          </button>
-
           <Link
             to="/"
             className="text-[11px] text-gray-400 hover:text-gray-600 transition"
