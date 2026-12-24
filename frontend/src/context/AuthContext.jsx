@@ -3,6 +3,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
+  sendPasswordResetEmail,
   signOut,
   onAuthStateChanged,
 } from "firebase/auth";
@@ -25,16 +26,21 @@ export function AuthProvider({ children }) {
 
   // Signup accepting email, password, and chosen role
   const signup = async (email, password, role = "user") => {
-    const res = await createUserWithEmailAndPassword(auth, email, password);
+    const res = await createUserWithEmailAndPassword(auth, email.trim(), password);
     setActiveRole(role);
     return res;
   };
 
   // Login accepting email, password, and chosen role
   const login = async (email, password, role = "user") => {
-    const res = await signInWithEmailAndPassword(auth, email, password);
+    const res = await signInWithEmailAndPassword(auth, email.trim(), password);
     setActiveRole(role);
     return res;
+  };
+
+  // Send password reset email
+  const resetPassword = (email) => {
+    return sendPasswordResetEmail(auth, email.trim());
   };
 
   // Google Sign-In with chosen role
@@ -69,6 +75,7 @@ export function AuthProvider({ children }) {
     setActiveRole,
     signup,
     login,
+    resetPassword,
     loginWithGoogle,
     logout,
     loading,

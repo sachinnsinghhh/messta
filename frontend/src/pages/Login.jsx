@@ -23,10 +23,18 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [error, setError] = useState("");
+  const [resetMessage, setResetMessage] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const { currentUser, activeRole, login, signup, loginWithGoogle } = useAuth();
+  const { currentUser, activeRole, login, signup, resetPassword, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+
+  const handlePortalChange = (portal) => {
+    setSelectedPortal(portal);
+    setError("");
+    setResetMessage("");
+  };
 
   // If already logged in, redirect directly to their respective framework
   useEffect(() => {
@@ -44,6 +52,9 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setResetMessage("");
+
+    const trimmedEmail = email.trim();
 
     if (isSignup && !acceptedPolicies) {
       setError("Please accept the Terms & Conditions, Privacy Policy, and Refund Policy to create your account.");
@@ -67,9 +78,9 @@ export default function Login() {
 
     try {
       if (isSignup) {
-        await signup(email, password, role);
+        await signup(trimmedEmail, password, role);
       } else {
-        await login(email, password, role);
+        await login(trimmedEmail, password, role);
       }
 
       // Direct to respective framework immediately
@@ -82,7 +93,17 @@ export default function Login() {
       }
     } catch (err) {
       if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password") {
-        setError("Invalid email or password. Please verify your credentials.");
+        setError(
+          "Invalid email or password. If you originally signed in with Google, please use 'Continue with Google' above. If you don't have an account yet, click 'Create one' below."
+        );
+      } else if (err.code === "auth/user-not-found") {
+        setError("No account found with this email. Click 'Create one' below to sign up, or use 'Continue with Google'.");
+      } else if (err.code === "auth/invalid-email") {
+        setError("Please enter a valid email address.");
+      } else if (err.code === "auth/too-many-requests") {
+        setError("Too many failed attempts. Please wait a few minutes or reset your password.");
+      } else if (err.code === "auth/operation-not-allowed") {
+        setError("Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication > Sign-in method.");
       } else if (err.code === "auth/email-already-in-use") {
         setError("An account with this email already exists. Try signing in instead.");
       } else if (err.code === "auth/weak-password") {
@@ -97,8 +118,40 @@ export default function Login() {
     }
   };
 
+  const handleForgotPassword = async () => {
+    setError("");
+    setResetMessage("");
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError("Enter your email address above first, then click 'Forgot password?'.");
+      return;
+    }
+
+    setResetLoading(true);
+    try {
+      await resetPassword(trimmedEmail);
+      setResetMessage(
+        `If an email/password account exists for ${trimmedEmail}, a password reset link has been sent (check spam too). If you signed up with Google, use 'Continue with Google' above instead.`
+      );
+    } catch (err) {
+      if (err.code === "auth/invalid-email") {
+        setError("Please enter a valid email address to reset your password.");
+      } else if (err.code === "auth/too-many-requests") {
+        setError("Too many reset requests. Please wait a few minutes and try again.");
+      } else if (err.code === "auth/user-not-found") {
+        setError("No account found with this email. Click 'Create one' below to sign up.");
+      } else {
+        setError(err.message || "Could not send password reset email.");
+      }
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     setError("");
+    setResetMessage("");
 
     if (requiresPasskey) {
       if (adminPasskey.trim() !== SUPER_ADMIN_KEY) {
@@ -231,7 +284,7 @@ export default function Login() {
             {/* Student Card */}
             <button
               type="button"
-              onClick={() => setSelectedPortal("user")}
+              onClick={() => handlePortalChange("user")}
               className={`p-3 rounded-2xl border text-left transition-all duration-150 flex flex-col justify-between cursor-pointer ${
                 selectedPortal === "user"
                   ? "border-orange-500 bg-orange-50/60 ring-2 ring-orange-500/20 text-gray-900 shadow-xs"
@@ -261,7 +314,7 @@ export default function Login() {
             {/* Mess Owner Card */}
             <button
               type="button"
-              onClick={() => setSelectedPortal("owner")}
+              onClick={() => handlePortalChange("owner")}
               className={`p-3 rounded-2xl border text-left transition-all duration-150 flex flex-col justify-between cursor-pointer ${
                 selectedPortal === "owner"
                   ? "border-orange-500 bg-orange-50/60 ring-2 ring-orange-500/20 text-gray-900 shadow-xs"
@@ -290,7 +343,7 @@ export default function Login() {
             {/* Admin Console Card */}
             <button
               type="button"
-              onClick={() => setSelectedPortal("admin")}
+              onClick={() => handlePortalChange("admin")}
               className={`p-3 rounded-2xl border text-left transition-all duration-150 flex flex-col justify-between cursor-pointer ${
                 selectedPortal === "admin"
                   ? "border-gray-900 bg-gray-100 ring-2 ring-gray-900/20 text-gray-900 shadow-xs"
@@ -365,6 +418,14 @@ export default function Login() {
           </div>
         )}
 
+        {/* Password Reset Success Alert */}
+        {resetMessage && (
+          <div className="p-3 bg-green-50 text-green-700 text-xs font-semibold rounded-xl border border-green-200 flex items-start gap-2">
+            <span>✓</span>
+            <span>{resetMessage}</span>
+          </div>
+        )}
+
         {/* ── GOOGLE SIGN-IN BUTTON ── */}
         <button
           type="button"
@@ -413,9 +474,21 @@ export default function Login() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Password
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-gray-700">
+                Password
+              </label>
+              {!isSignup && (
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={resetLoading || loading}
+                  className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 hover:underline disabled:opacity-50 cursor-pointer"
+                >
+                  {resetLoading ? "Sending..." : "Forgot password?"}
+                </button>
+              )}
+            </div>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -517,7 +590,11 @@ export default function Login() {
         <div className="text-center pt-2 border-t border-gray-100 flex flex-col gap-2">
           <button
             type="button"
-            onClick={() => setIsSignup(!isSignup)}
+            onClick={() => {
+              setIsSignup(!isSignup);
+              setError("");
+              setResetMessage("");
+            }}
             className="text-xs font-semibold text-gray-600 hover:text-orange-600 transition cursor-pointer"
           >
             {isSignup
