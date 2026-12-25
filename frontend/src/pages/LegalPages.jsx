@@ -34,6 +34,9 @@ function LegalShell({ badge, title, updatedOn, children }) {
         </div>
 
         <div className="pt-5 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-4 text-xs font-semibold">
+          <Link to="/about" className="text-[var(--brand-primary)] hover:underline">
+            About Us
+          </Link>
           <Link to="/terms" className="text-[var(--brand-primary)] hover:underline">
             Terms &amp; Conditions
           </Link>
@@ -258,6 +261,101 @@ export function ContactPage() {
             {BUSINESS_INFO.email}
           </a>{" "}
           or{" "}
+          <a href={BUSINESS_INFO.phoneHref} className="text-[var(--brand-primary)] font-semibold underline">
+            {BUSINESS_INFO.phone}
+          </a>
+          .
+        </p>
+      </section>
+    </LegalShell>
+  );
+}
+
+export function AboutPage() {
+  return (
+    <LegalShell badge="Our Story & Mission" title="About MESSTA" updatedOn="December 2026">
+      <section className="space-y-2">
+        <h2 className="text-base font-bold text-[var(--text-primary)]">Reimagining Campus Mess Dining</h2>
+        <p>
+          <strong>{BUSINESS_INFO.tradeName}</strong> ({" "}
+          <span className="font-medium">{BUSINESS_INFO.website}</span>) is a digital campus dining
+          web portal built to connect college students with verified local messes and homestyle
+          canteens. From discovering daily thali menus to managing flexible meal passes and QR counter
+          tokens, MESSTA replaces paper coupons, manual registers, and long queues with one fast,
+          transparent digital experience.
+        </p>
+      </section>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="p-4 rounded-2xl bg-[var(--bg-muted)] border border-[var(--border-subtle)] space-y-1.5">
+          <span className="text-lg">🍱</span>
+          <h3 className="text-sm font-bold text-[var(--text-primary)]">Live Daily Menus</h3>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Check Veg, Non-Veg, and Egg thali menus published directly by partner messes before you
+            walk in.
+          </p>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-[var(--bg-muted)] border border-[var(--border-subtle)] space-y-1.5">
+          <span className="text-lg">📱</span>
+          <h3 className="text-sm font-bold text-[var(--text-primary)]">Digital Passes &amp; QR</h3>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Book monthly token passes or single meals online in INR (₹) and redeem with secure,
+            single-use QR codes.
+          </p>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-[var(--bg-muted)] border border-[var(--border-subtle)] space-y-1.5">
+          <span className="text-lg">🥗</span>
+          <h3 className="text-sm font-bold text-[var(--text-primary)]">Zero Food Wastage</h3>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Advance dining slot bookings give mess kitchens accurate daily headcounts so food stays
+            fresh and waste stays low.
+          </p>
+        </div>
+      </div>
+
+      <section className="space-y-2">
+        <h2 className="text-base font-bold text-[var(--text-primary)]">Built for Both Students &amp; Mess Partners</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="p-4 rounded-2xl bg-[var(--bg-muted)] border border-[var(--border-subtle)] space-y-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--brand-primary)]">
+              For Students
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Transparent pricing, instant slot availability, live meal pass tracking, and fast QR
+              redemption — even when picking up a parcel for an unwell friend.
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl bg-[var(--bg-muted)] border border-[var(--border-subtle)] space-y-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--brand-primary)]">
+              For Mess Owners
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              5-second daily thali publishing, anti-fraud QR counter verification, subscriber pass
+              management, and clear day-by-day earnings &amp; settlements.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="p-4 rounded-2xl bg-[var(--bg-muted)] border border-[var(--border-subtle)] space-y-1">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          Platform Operator &amp; Registration
+        </span>
+        <p className="text-xs text-[var(--text-primary)] font-semibold">
+          {BUSINESS_INFO.tradeName} • Sole Proprietorship by {BUSINESS_INFO.proprietor}
+        </p>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Udyam Registration: <span className="font-mono">{BUSINESS_INFO.udyamNumber}</span>
+        </p>
+        <p className="text-xs text-[var(--text-secondary)]">{BUSINESS_INFO.address}</p>
+        <p className="text-xs text-[var(--text-muted)] pt-1">
+          Questions or partner onboarding? Email{" "}
+          <a href={`mailto:${BUSINESS_INFO.email}`} className="text-[var(--brand-primary)] font-semibold underline">
+            {BUSINESS_INFO.email}
+          </a>{" "}
+          or call{" "}
           <a href={BUSINESS_INFO.phoneHref} className="text-[var(--brand-primary)] font-semibold underline">
             {BUSINESS_INFO.phone}
           </a>

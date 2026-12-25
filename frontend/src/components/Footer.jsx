@@ -72,6 +72,9 @@ export default function Footer() {
               Legal &amp; Support
             </h4>
             <div className="flex flex-col space-y-1.5 text-xs text-[var(--text-muted)]">
+              <Link to="/about" className="hover:text-[var(--brand-primary)] transition">
+                About Us
+              </Link>
               <Link to="/terms" className="hover:text-[var(--brand-primary)] transition">
                 Terms &amp; Conditions
               </Link>
@@ -91,6 +94,9 @@ export default function Footer() {
         {/* Mobile Compact Compliance Bar */}
         <div className="md:hidden flex flex-col items-center gap-2 text-center pb-16">
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium text-[var(--text-muted)]">
+            <Link to="/about" className="hover:text-[var(--brand-primary)]">
+              About Us
+            </Link>
             <Link to="/terms" className="hover:text-[var(--brand-primary)]">
               Terms
             </Link>
