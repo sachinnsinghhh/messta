@@ -1,12 +1,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// MESSTA MARKETING DEMO SEED UTILITY (18 Realistic Pune Campus Messes)
+// MESSTA MARKETING DEMO SEED UTILITY (18 Showcase Pune Messes, ₹0 Earnings)
 // ─────────────────────────────────────────────────────────────────────────────
 // Usage:
-//   Seed / refresh 18 demo messes: node backend/scripts/seedDemoMesses.js
-//   Remove only demo messes:       node backend/scripts/seedDemoMesses.js --cleanup
+//   Seed 18 showcase messes (₹0 earnings): node backend/scripts/seedDemoMesses.js
+//   Zero all finances across entire DB:    node backend/scripts/seedDemoMesses.js --zero-all-finances
+//   Remove only demo messes:               node backend/scripts/seedDemoMesses.js --cleanup
 //
 // Safely tags demo outlets with ownerEmail = "demo.partner@messta.in" so real
-// partner messes (like annapurna, moms, etc.) are never modified or deleted.
+// partner messes (like annapurna) are preserved intact. No fake payments,
+// orders, passes, or payouts are generated.
 // ─────────────────────────────────────────────────────────────────────────────
 
 require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") });
@@ -16,22 +18,15 @@ const MessPlan = require("../src/models/MessPlan");
 const Order = require("../src/models/order");
 const Subscription = require("../src/models/Subscription");
 const SettlementPayout = require("../src/models/SettlementPayout");
+const FinanceTransaction = require("../src/models/FinanceTransaction");
+const DailyEodSettlement = require("../src/models/DailyEodSettlement");
+const PartnerWallet = require("../src/models/PartnerWallet");
+const WalletLedgerTransaction = require("../src/models/WalletLedgerTransaction");
+const MasterPlatformWallet = require("../src/models/MasterPlatformWallet");
+const QrScanAudit = require("../src/models/QrScanAudit");
 const { calculateMembershipPricing } = require("../src/utils/membershipPricing");
 
 const DEMO_OWNER_EMAIL = "demo.partner@messta.in";
-
-const DEMO_STUDENTS = [
-  { name: "Aarav Kulkarni", email: "aarav.k@demo.messta.in", phone: "9822011001" },
-  { name: "Sneha Deshmukh", email: "sneha.d@demo.messta.in", phone: "9822011002" },
-  { name: "Rohan Patil", email: "rohan.p@demo.messta.in", phone: "9822011003" },
-  { name: "Priya Joshi", email: "priya.j@demo.messta.in", phone: "9822011004" },
-  { name: "Omkar Shinde", email: "omkar.s@demo.messta.in", phone: "9822011005" },
-  { name: "Tanvi More", email: "tanvi.m@demo.messta.in", phone: "9822011006" },
-  { name: "Yash Kadam", email: "yash.k@demo.messta.in", phone: "9822011007" },
-  { name: "Ananya Gokhale", email: "ananya.g@demo.messta.in", phone: "9822011008" },
-  { name: "Siddharth Pawar", email: "sid.p@demo.messta.in", phone: "9822011009" },
-  { name: "Neha Bhosale", email: "neha.b@demo.messta.in", phone: "9822011010" },
-];
 
 const DEMO_BANKS = [
   { bankName: "HDFC Bank", ifscPrefix: "HDFC00010" },
@@ -39,11 +34,6 @@ const DEMO_BANKS = [
   { bankName: "ICICI Bank", ifscPrefix: "ICIC00008" },
   { bankName: "Bank of Maharashtra", ifscPrefix: "MAHB00003" },
 ];
-
-const formatISTDateOffset = (daysAgo = 0) => {
-  const istMs = Date.now() + 5.5 * 60 * 60 * 1000 - daysAgo * 86400000;
-  return new Date(istMs).toISOString().split("T")[0];
-};
 
 const FOOD_IMAGES = {
   vegThali1: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=800&q=80",
@@ -529,6 +519,7 @@ const DEMO_MESSES = [
 async function run() {
   const args = process.argv.slice(2);
   const isCleanup = args.includes("--cleanup");
+  const zeroAllFinances = args.includes("--zero-all-finances");
 
   if (!process.env.MONGO_URI) {
     console.error("❌ MONGO_URI missing in backend/.env");
@@ -539,7 +530,6 @@ async function run() {
   console.log("✓ Connected to MongoDB Atlas");
 
   // Always clean existing demo messes & their linked demo activity first
-  // so re-running never duplicates and --cleanup removes them cleanly
   const existingDemoMesses = await Mess.find({ ownerEmail: DEMO_OWNER_EMAIL }).select("_id name");
   const existingDemoIds = existingDemoMesses.map((m) => m._id);
 
@@ -551,7 +541,48 @@ async function run() {
       MessPlan.deleteMany({ messId: { $in: existingDemoIds } }),
     ]);
     await Mess.deleteMany({ _id: { $in: existingDemoIds } });
-    console.log(`🧹 Cleared ${existingDemoIds.length} existing demo messes & linked demo orders/passes/payouts.`);
+    console.log(`🧹 Cleared ${existingDemoIds.length} existing demo messes & linked plans/activity.`);
+  }
+
+  if (zeroAllFinances) {
+    // Wipe ALL test orders, passes, payouts, ledger & wallets (including real messes like annapurna)
+    // while keeping Mess outlets & MessPlans intact so every financial metric starts at ₹0.00
+    await Promise.all([
+      Order.deleteMany({}),
+      Subscription.deleteMany({}),
+      SettlementPayout.deleteMany({}),
+      FinanceTransaction.deleteMany({}),
+      DailyEodSettlement.deleteMany({}),
+      PartnerWallet.deleteMany({}),
+      WalletLedgerTransaction.deleteMany({}),
+      QrScanAudit.deleteMany({}),
+      MasterPlatformWallet.updateMany(
+        {},
+        {
+          $set: {
+            totalMasterCollections: 0,
+            totalPlatformCommissionEarned: 0,
+            totalCommissionWithdrawn: 0,
+            totalPartnerFundsDisbursed: 0,
+            currentEscrowFloat: 0,
+            totalTransactionsCount: 0,
+            lastReconciledAt: new Date(),
+          },
+        }
+      ),
+    ]);
+
+    const remainingMesses = await Mess.find({});
+    for (const rm of remainingMesses) {
+      if (rm.timeSlots) {
+        const cleanSlots = {
+          lunch: (rm.timeSlots.lunch || []).map((s) => ({ ...s, bookedCount: 0 })),
+          dinner: (rm.timeSlots.dinner || []).map((s) => ({ ...s, bookedCount: 0 })),
+        };
+        await Mess.updateOne({ _id: rm._id }, { $set: { timeSlots: cleanSlots } });
+      }
+    }
+    console.log("💯 Reset ALL orders, passes, payouts, transactions & wallets across the entire DB to ₹0.00.");
   }
 
   if (isCleanup) {
@@ -562,26 +593,17 @@ async function run() {
 
   let createdMesses = 0;
   let createdPlans = 0;
-  let createdSubs = 0;
-  let createdOrders = 0;
-  let createdPayouts = 0;
-
-  const todayStr = formatISTDateOffset(0);
-  const subBatch = [];
-  const orderBatch = [];
-  const payoutBatch = [];
 
   for (let i = 0; i < DEMO_MESSES.length; i++) {
     const spec = DEMO_MESSES[i];
     const bankCfg = DEMO_BANKS[i % DEMO_BANKS.length];
     const acctEnding = String(4100 + i * 37);
 
-    // Realistic capacity: even a 50-100 seat hall turns over 3-4 batches per shift (200-300+ meals/day)
+    // Realistic seating turn capacities with 0 fake bookings (bookedCount = 0)
     const seatBase = Math.max(25, Math.round(spec.seatingCapacity * 0.45));
     const lCaps = [seatBase, seatBase + 10, seatBase + 5, seatBase - 5];
     const dCaps = [seatBase, seatBase + 10, seatBase + 5, seatBase - 5];
-    const lBooked = lCaps.map((c, idx) => Math.min(c, Math.round(c * (0.62 + idx * 0.06))));
-    const dBooked = dCaps.map((c, idx) => Math.min(c, Math.round(c * (0.66 + idx * 0.05))));
+    const zeroBooked = [0, 0, 0, 0];
 
     const messDoc = await Mess.create({
       name: spec.name,
@@ -601,7 +623,7 @@ async function run() {
       todayMenu: spec.todayMenu,
       availableSlots: { lunch: 120, dinner: 115 },
       mealSpreads: buildDemoSpreads(spec.hasBreakfast),
-      timeSlots: buildDemoTimeSlots(lCaps, lBooked, dCaps, dBooked),
+      timeSlots: buildDemoTimeSlots(lCaps, zeroBooked, dCaps, zeroBooked),
       address: {
         street: `Shop ${10 + i}, Near College Gate, ${spec.locality}`,
         city: "Pune",
@@ -681,192 +703,12 @@ async function run() {
       { $set: { activeThalis, pricePerMeal: minPrice } }
     );
 
-    // 1. Seed 102 to 136 active student passes per mess (100+ passes each)
-    const subCount = 102 + ((i * 7) % 35);
-    const todayPassMealCount = 95 + ((i * 5) % 35); // ~95-130 passholders dining today (Day + Evening)
-    let passOwnerTotal = 0;
-
-    for (let s = 0; s < subCount; s++) {
-      const student = DEMO_STUDENTS[(i + s) % DEMO_STUDENTS.length];
-      const chosenPlan = createdPlanDocs[s % createdPlanDocs.length];
-      const pricing = calculateMembershipPricing(chosenPlan.price);
-      const usedTokens = 4 + ((i + s) % Math.max(6, Math.floor(chosenPlan.totalTokens * 0.45)));
-      const remainingTokens = Math.max(2, chosenPlan.totalTokens - usedTokens);
-      const subCreatedDate = new Date(Date.now() - ((s % 18) + 1) * 86400000);
-      const hasTodaySlot = s < todayPassMealCount;
-      const isLunch = s % 2 === 0;
-      const slotWindow = isLunch ? "12:30 PM – 01:00 PM" : "08:00 PM – 08:30 PM";
-      const slotToken = `MS-P${String(i + 1).padStart(2, "0")}${String(s + 1).padStart(3, "0")}`;
-
-      const redemptions = [
-        {
-          tokenCode: `${slotToken}Y`,
-          date: formatISTDateOffset(1),
-          mealType: isLunch ? "LUNCH (12:30 PM – 01:00 PM)" : "DINNER (08:00 PM – 08:30 PM)",
-          timeSlot: slotWindow,
-          thaliName: activeThalis[0].name,
-          thaliCategory: activeThalis[0].category,
-          status: "served",
-          servedAt: new Date(Date.now() - 86400000),
-          scannedByStaffName: "Counter Desk",
-        },
-      ];
-
-      if (hasTodaySlot) {
-        const isServedToday = s % 3 !== 0; // ~2/3 already served today, ~1/3 in active waiting queue
-        redemptions.push({
-          tokenCode: slotToken,
-          date: todayStr,
-          mealType: isLunch ? "LUNCH (12:30 PM – 01:00 PM)" : "DINNER (08:00 PM – 08:30 PM)",
-          timeSlot: slotWindow,
-          thaliName: activeThalis[0].name,
-          thaliCategory: activeThalis[0].category,
-          status: isServedToday ? "served" : "pending",
-          servedAt: isServedToday ? new Date() : undefined,
-          scannedByStaffName: isServedToday ? "Counter Desk" : "",
-        });
-
-        orderBatch.push({
-          messId: messDoc._id,
-          messName: spec.name,
-          userId: `demo_uid_${(i + s) % DEMO_STUDENTS.length}`,
-          userEmail: student.email,
-          userPhone: student.phone,
-          userName: student.name,
-          mealType: isLunch ? "Lunch" : "Dinner",
-          timeSlot: slotWindow,
-          thaliName: activeThalis[0].name,
-          thaliCategory: activeThalis[0].category,
-          bookingType: "membership_token",
-          bookingDate: todayStr,
-          amount: 0,
-          paymentStatus: "paid",
-          paymentMethod: "token_pass",
-          token: slotToken,
-          tokenStatus: isServedToday ? "redeemed" : "active",
-          redeemedAt: isServedToday ? new Date() : null,
-          scannedByStaffName: isServedToday ? "Counter Desk" : null,
-        });
-        createdOrders++;
-      }
-
-      subBatch.push({
-        userId: `demo_uid_${(i + s) % DEMO_STUDENTS.length}`,
-        userName: `${student.name} #${s + 1}`,
-        userEmail: `s${i + 1}_${s + 1}.${student.email}`,
-        userPhone: student.phone,
-        messId: messDoc._id,
-        planId: chosenPlan._id,
-        planName: chosenPlan.planName,
-        category: chosenPlan.category,
-        mealsPerDay: chosenPlan.mealsPerDay,
-        frequency: chosenPlan.frequency,
-        passCode: `PASS-D${String(i + 1).padStart(2, "0")}${String(s + 1).padStart(3, "0")}`,
-        totalTokens: chosenPlan.totalTokens,
-        remainingTokens,
-        status: "active",
-        paymentStatus: "paid",
-        amountPaid: pricing.totalPrice,
-        basePlanPrice: pricing.basePrice,
-        platformCommission: pricing.commission,
-        isCommunityMember: true,
-        dailyRedemptions: redemptions,
-        createdAt: subCreatedDate,
-        updatedAt: subCreatedDate,
-      });
-
-      passOwnerTotal += pricing.basePrice;
-      createdSubs++;
-    }
-
-    // 2. Seed 55 to 95 direct paid thalis TODAY (Day + Evening) + 30 past-week history thalis per mess
-    const todayDirectCount = 55 + ((i * 7) % 41); // 55-95 direct walk-in thalis today
-    const pastDirectCount = 30 + ((i * 3) % 16); // recent week history for Day-by-Day Sales
-    const totalDirectCount = todayDirectCount + pastDirectCount;
-    let thaliGrossTotal = 0;
-
-    for (let d = 0; d < totalDirectCount; d++) {
-      const student = DEMO_STUDENTS[(i + d + 2) % DEMO_STUDENTS.length];
-      const thali = activeThalis[d % activeThalis.length];
-      const isToday = d < todayDirectCount;
-      const daysAgo = isToday ? 0 : (d % 10) + 1;
-      const orderDateStr = formatISTDateOffset(daysAgo);
-      const isLunch = d % 2 === 0; // Split across Day (Lunch) & Evening (Dinner)
-      const isServed = !isToday || d % 4 !== 0; // Past days 100% served; today 75% served, 25% active queue
-      const orderTs = new Date(Date.now() - daysAgo * 86400000);
-
-      orderBatch.push({
-        messId: messDoc._id,
-        messName: spec.name,
-        userId: `demo_uid_${(i + d + 2) % DEMO_STUDENTS.length}`,
-        userEmail: student.email,
-        userPhone: student.phone,
-        userName: student.name,
-        mealType: isLunch ? "Lunch" : "Dinner",
-        timeSlot: isLunch ? "12:30 PM – 01:00 PM" : "08:00 PM – 08:30 PM",
-        thaliName: thali.name,
-        thaliCategory: thali.category,
-        bookingType: "direct_payment",
-        bookingDate: orderDateStr,
-        amount: thali.sellingPrice,
-        paymentStatus: "paid",
-        paymentMethod: "phonepe_upi",
-        utrNumber: `PPDM${String(i + 1).padStart(2, "0")}${String(d + 1).padStart(4, "0")}`,
-        verifiedAt: orderTs,
-        verifiedBy: "phonepe_pg_webhook",
-        token: `MS-T${String(i + 1).padStart(2, "0")}${String(d + 1).padStart(3, "0")}`,
-        tokenStatus: isServed ? "redeemed" : "active",
-        redeemedAt: isServed ? orderTs : null,
-        scannedByStaffName: isServed ? "Counter Desk" : null,
-        createdAt: orderTs,
-        updatedAt: orderTs,
-      });
-
-      thaliGrossTotal += thali.sellingPrice;
-      createdOrders++;
-    }
-
-    // 3. Seed realistic partial SettlementPayouts across messes (~55-70% settled on 12 messes)
-    if (i % 3 !== 2) {
-      const thaliNet = Math.round(thaliGrossTotal * 0.95 * 100) / 100;
-      const totalDue = thaliNet + passOwnerTotal;
-      const settledRatio = 0.55 + (i % 3) * 0.08;
-      const partialSettled = Math.round(totalDue * settledRatio);
-      if (partialSettled > 0) {
-        payoutBatch.push({
-          messId: messDoc._id,
-          gateway: "razorpay",
-          payoutId: `SET-DEMO-${String(i + 1).padStart(3, "0")}`,
-          utrNumber: `UTR412290${String(100 + i)}`,
-          grossAmount: partialSettled,
-          feeDeductions: 0,
-          netDeposited: partialSettled,
-          status: "processed",
-          bankAccountEnding: acctEnding,
-          settlementDate: new Date(Date.now() - 2 * 86400000),
-        });
-        createdPayouts++;
-      }
-    }
-
     createdMesses++;
   }
 
-  // Batch insert in chunks of 500 for fast Atlas writes
-  const insertInChunks = async (Model, docs) => {
-    for (let idx = 0; idx < docs.length; idx += 500) {
-      await Model.insertMany(docs.slice(idx, idx + 500), { ordered: false });
-    }
-  };
-
-  console.log(`⏳ Writing ${subBatch.length} passes, ${orderBatch.length} orders, ${payoutBatch.length} payouts...`);
-  await insertInChunks(Subscription, subBatch);
-  await insertInChunks(Order, orderBatch);
-  if (payoutBatch.length > 0) await SettlementPayout.insertMany(payoutBatch, { ordered: false });
-
   const totalMessesNow = await Mess.countDocuments();
   console.log(
-    `✅ Seeded ${createdMesses} demo messes, ${createdPlans} plans, ${createdSubs} passholders, ${createdOrders} orders, and ${createdPayouts} payouts.`
+    `✅ Seeded ${createdMesses} showcase demo messes & ${createdPlans} sample plans with ₹0.00 earnings / 0 fake orders.`
   );
   console.log(`📊 Total messes currently in MongoDB: ${totalMessesNow} (including your real messes).`);
 
