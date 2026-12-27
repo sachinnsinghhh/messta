@@ -374,7 +374,7 @@ export default function Home() {
               </svg>
               <input
                 type="text"
-                placeholder="Search area (Kothrud, FC Road) or mess..."
+                placeholder="Search by area, city, or mess name..."
                 value={searchArea}
                 onChange={(e) => setSearchArea(e.target.value)}
                 className="w-full py-2 text-sm text-gray-900 focus:outline-none placeholder:text-gray-400"
@@ -398,23 +398,6 @@ export default function Home() {
             </button>
           </form>
 
-          {/* Campus Hub Links (Horizontal scroll strip on mobile) */}
-          <div className="flex items-center sm:justify-center gap-2 text-xs overflow-x-auto no-scrollbar pb-0.5 px-1">
-            {["FC Road", "Kothrud", "Karve Nagar", "Viman Nagar", "Hinjewadi", "Katraj"].map((area) => (
-              <button
-                key={area}
-                type="button"
-                onClick={() => {
-                  const clean = area.split(" ")[0];
-                  navigate(`/mess?search=${encodeURIComponent(clean)}`);
-                }}
-                className="bg-white hover:bg-orange-50 hover:text-orange-600 text-gray-700 text-xs font-medium px-3 py-1.5 rounded-full transition border border-gray-200 cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                {area}
-              </button>
-            ))}
-          </div>
-
         </div>
       </section>
 
@@ -424,10 +407,10 @@ export default function Home() {
           <div className="bg-orange-50/60 rounded-2xl p-3.5 sm:p-5 border border-orange-200/80 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold text-gray-900 leading-snug">
-                Find messes near your hostel
+                Find mess near your location
               </h3>
               <p className="text-xs text-gray-600 truncate sm:whitespace-normal">
-                Sort Pune messes by walking distance.
+                Sort messes by walking distance.
               </p>
             </div>
 
