@@ -87,18 +87,18 @@ const buildDemoSpreads = (hasBreakfast = false) => {
   return base;
 };
 
-const buildDemoTimeSlots = (capMultiplier = 1, lBooked = [12, 18, 9, 4], dBooked = [8, 15, 11, 3]) => ({
+const buildDemoTimeSlots = (lCaps, lBooked, dCaps, dBooked) => ({
   lunch: [
-    { id: "slot_l1", timeWindow: "12:00 PM – 12:30 PM", maxCapacity: Math.round(30 * capMultiplier), bookedCount: lBooked[0] },
-    { id: "slot_l2", timeWindow: "12:30 PM – 01:00 PM", maxCapacity: Math.round(35 * capMultiplier), bookedCount: lBooked[1] },
-    { id: "slot_l3", timeWindow: "01:00 PM – 01:30 PM", maxCapacity: Math.round(30 * capMultiplier), bookedCount: lBooked[2] },
-    { id: "slot_l4", timeWindow: "01:30 PM – 02:00 PM", maxCapacity: Math.round(25 * capMultiplier), bookedCount: lBooked[3] },
+    { id: "slot_l1", timeWindow: "12:00 PM – 12:30 PM", maxCapacity: lCaps[0], bookedCount: lBooked[0] },
+    { id: "slot_l2", timeWindow: "12:30 PM – 01:00 PM", maxCapacity: lCaps[1], bookedCount: lBooked[1] },
+    { id: "slot_l3", timeWindow: "01:00 PM – 01:30 PM", maxCapacity: lCaps[2], bookedCount: lBooked[2] },
+    { id: "slot_l4", timeWindow: "01:30 PM – 02:00 PM", maxCapacity: lCaps[3], bookedCount: lBooked[3] },
   ],
   dinner: [
-    { id: "slot_d1", timeWindow: "07:30 PM – 08:00 PM", maxCapacity: Math.round(30 * capMultiplier), bookedCount: dBooked[0] },
-    { id: "slot_d2", timeWindow: "08:00 PM – 08:30 PM", maxCapacity: Math.round(35 * capMultiplier), bookedCount: dBooked[1] },
-    { id: "slot_d3", timeWindow: "08:30 PM – 09:00 PM", maxCapacity: Math.round(30 * capMultiplier), bookedCount: dBooked[2] },
-    { id: "slot_d4", timeWindow: "09:00 PM – 09:30 PM", maxCapacity: Math.round(25 * capMultiplier), bookedCount: dBooked[3] },
+    { id: "slot_d1", timeWindow: "07:30 PM – 08:00 PM", maxCapacity: dCaps[0], bookedCount: dBooked[0] },
+    { id: "slot_d2", timeWindow: "08:00 PM – 08:30 PM", maxCapacity: dCaps[1], bookedCount: dBooked[1] },
+    { id: "slot_d3", timeWindow: "08:30 PM – 09:00 PM", maxCapacity: dCaps[2], bookedCount: dBooked[2] },
+    { id: "slot_d4", timeWindow: "09:00 PM – 09:30 PM", maxCapacity: dCaps[3], bookedCount: dBooked[3] },
   ],
 });
 
@@ -567,14 +567,21 @@ async function run() {
   let createdPayouts = 0;
 
   const todayStr = formatISTDateOffset(0);
+  const subBatch = [];
+  const orderBatch = [];
+  const payoutBatch = [];
 
   for (let i = 0; i < DEMO_MESSES.length; i++) {
     const spec = DEMO_MESSES[i];
-    const capScale = spec.seatingCapacity / 100;
-    const lBooked = [6 + (i % 9), 14 + (i % 10), 8 + (i % 7), 3 + (i % 5)];
-    const dBooked = [5 + (i % 8), 11 + (i % 9), 7 + (i % 8), 2 + (i % 6)];
     const bankCfg = DEMO_BANKS[i % DEMO_BANKS.length];
     const acctEnding = String(4100 + i * 37);
+
+    // Realistic capacity: even a 50-100 seat hall turns over 3-4 batches per shift (200-300+ meals/day)
+    const seatBase = Math.max(25, Math.round(spec.seatingCapacity * 0.45));
+    const lCaps = [seatBase, seatBase + 10, seatBase + 5, seatBase - 5];
+    const dCaps = [seatBase, seatBase + 10, seatBase + 5, seatBase - 5];
+    const lBooked = lCaps.map((c, idx) => Math.min(c, Math.round(c * (0.62 + idx * 0.06))));
+    const dBooked = dCaps.map((c, idx) => Math.min(c, Math.round(c * (0.66 + idx * 0.05))));
 
     const messDoc = await Mess.create({
       name: spec.name,
@@ -592,9 +599,9 @@ async function run() {
       isVerified: true,
       verifiedAt: new Date(),
       todayMenu: spec.todayMenu,
-      availableSlots: { lunch: 35, dinner: 30 },
+      availableSlots: { lunch: 120, dinner: 115 },
       mealSpreads: buildDemoSpreads(spec.hasBreakfast),
-      timeSlots: buildDemoTimeSlots(capScale, lBooked, dBooked),
+      timeSlots: buildDemoTimeSlots(lCaps, lBooked, dCaps, dBooked),
       address: {
         street: `Shop ${10 + i}, Near College Gate, ${spec.locality}`,
         city: "Pune",
@@ -674,22 +681,79 @@ async function run() {
       { $set: { activeThalis, pricePerMeal: minPrice } }
     );
 
-    // Seed Demo Subscriptions (2 to 5 active passholders per mess)
-    const subCount = 2 + (i % 4);
+    // 1. Seed 102 to 136 active student passes per mess (100+ passes each)
+    const subCount = 102 + ((i * 7) % 35);
+    const todayPassMealCount = 95 + ((i * 5) % 35); // ~95-130 passholders dining today (Day + Evening)
     let passOwnerTotal = 0;
+
     for (let s = 0; s < subCount; s++) {
       const student = DEMO_STUDENTS[(i + s) % DEMO_STUDENTS.length];
       const chosenPlan = createdPlanDocs[s % createdPlanDocs.length];
       const pricing = calculateMembershipPricing(chosenPlan.price);
-      const usedTokens = 3 + ((i + s) % 12);
-      const remainingTokens = Math.max(1, chosenPlan.totalTokens - usedTokens);
-      const slotToken = `MESSTA-D${String(i + 1).padStart(2, "0")}${s}`;
-      const subCreatedDate = new Date(Date.now() - ((s + 1) * 2) * 86400000);
+      const usedTokens = 4 + ((i + s) % Math.max(6, Math.floor(chosenPlan.totalTokens * 0.45)));
+      const remainingTokens = Math.max(2, chosenPlan.totalTokens - usedTokens);
+      const subCreatedDate = new Date(Date.now() - ((s % 18) + 1) * 86400000);
+      const hasTodaySlot = s < todayPassMealCount;
+      const isLunch = s % 2 === 0;
+      const slotWindow = isLunch ? "12:30 PM – 01:00 PM" : "08:00 PM – 08:30 PM";
+      const slotToken = `MS-P${String(i + 1).padStart(2, "0")}${String(s + 1).padStart(3, "0")}`;
 
-      await Subscription.create({
+      const redemptions = [
+        {
+          tokenCode: `${slotToken}Y`,
+          date: formatISTDateOffset(1),
+          mealType: isLunch ? "LUNCH (12:30 PM – 01:00 PM)" : "DINNER (08:00 PM – 08:30 PM)",
+          timeSlot: slotWindow,
+          thaliName: activeThalis[0].name,
+          thaliCategory: activeThalis[0].category,
+          status: "served",
+          servedAt: new Date(Date.now() - 86400000),
+          scannedByStaffName: "Counter Desk",
+        },
+      ];
+
+      if (hasTodaySlot) {
+        const isServedToday = s % 3 !== 0; // ~2/3 already served today, ~1/3 in active waiting queue
+        redemptions.push({
+          tokenCode: slotToken,
+          date: todayStr,
+          mealType: isLunch ? "LUNCH (12:30 PM – 01:00 PM)" : "DINNER (08:00 PM – 08:30 PM)",
+          timeSlot: slotWindow,
+          thaliName: activeThalis[0].name,
+          thaliCategory: activeThalis[0].category,
+          status: isServedToday ? "served" : "pending",
+          servedAt: isServedToday ? new Date() : undefined,
+          scannedByStaffName: isServedToday ? "Counter Desk" : "",
+        });
+
+        orderBatch.push({
+          messId: messDoc._id,
+          messName: spec.name,
+          userId: `demo_uid_${(i + s) % DEMO_STUDENTS.length}`,
+          userEmail: student.email,
+          userPhone: student.phone,
+          userName: student.name,
+          mealType: isLunch ? "Lunch" : "Dinner",
+          timeSlot: slotWindow,
+          thaliName: activeThalis[0].name,
+          thaliCategory: activeThalis[0].category,
+          bookingType: "membership_token",
+          bookingDate: todayStr,
+          amount: 0,
+          paymentStatus: "paid",
+          paymentMethod: "token_pass",
+          token: slotToken,
+          tokenStatus: isServedToday ? "redeemed" : "active",
+          redeemedAt: isServedToday ? new Date() : null,
+          scannedByStaffName: isServedToday ? "Counter Desk" : null,
+        });
+        createdOrders++;
+      }
+
+      subBatch.push({
         userId: `demo_uid_${(i + s) % DEMO_STUDENTS.length}`,
-        userName: student.name,
-        userEmail: student.email,
+        userName: `${student.name} #${s + 1}`,
+        userEmail: `s${i + 1}_${s + 1}.${student.email}`,
         userPhone: student.phone,
         messId: messDoc._id,
         planId: chosenPlan._id,
@@ -697,7 +761,7 @@ async function run() {
         category: chosenPlan.category,
         mealsPerDay: chosenPlan.mealsPerDay,
         frequency: chosenPlan.frequency,
-        passCode: `PASS-DM${String(i + 1).padStart(2, "0")}${s}`,
+        passCode: `PASS-D${String(i + 1).padStart(2, "0")}${String(s + 1).padStart(3, "0")}`,
         totalTokens: chosenPlan.totalTokens,
         remainingTokens,
         status: "active",
@@ -706,71 +770,32 @@ async function run() {
         basePlanPrice: pricing.basePrice,
         platformCommission: pricing.commission,
         isCommunityMember: true,
-        dailyRedemptions: [
-          {
-            tokenCode: `${slotToken}A`,
-            date: formatISTDateOffset(1),
-            mealType: "LUNCH (12:30 PM – 01:00 PM)",
-            timeSlot: "12:30 PM – 01:00 PM",
-            thaliName: activeThalis[0].name,
-            thaliCategory: activeThalis[0].category,
-            status: "served",
-            servedAt: new Date(Date.now() - 86400000),
-            scannedByStaffName: "Counter Desk",
-          },
-          {
-            tokenCode: slotToken,
-            date: todayStr,
-            mealType: "LUNCH (12:30 PM – 01:00 PM)",
-            timeSlot: "12:30 PM – 01:00 PM",
-            thaliName: activeThalis[0].name,
-            thaliCategory: activeThalis[0].category,
-            status: "pending",
-          },
-        ],
+        dailyRedemptions: redemptions,
         createdAt: subCreatedDate,
         updatedAt: subCreatedDate,
       });
 
       passOwnerTotal += pricing.basePrice;
       createdSubs++;
-
-      // Companion active Order for Live Counter Confirmed Queue today
-      await Order.create({
-        messId: messDoc._id,
-        messName: spec.name,
-        userId: `demo_uid_${(i + s) % DEMO_STUDENTS.length}`,
-        userEmail: student.email,
-        userPhone: student.phone,
-        userName: student.name,
-        mealType: "Lunch",
-        timeSlot: "12:30 PM – 01:00 PM",
-        thaliName: activeThalis[0].name,
-        thaliCategory: activeThalis[0].category,
-        bookingType: "membership_token",
-        bookingDate: todayStr,
-        amount: 0,
-        paymentStatus: "paid",
-        paymentMethod: "token_pass",
-        token: slotToken,
-        tokenStatus: "active",
-      });
-      createdOrders++;
     }
 
-    // Seed Direct Paid Thali Orders (5 to 12 orders across recent days + today)
-    const directCount = 5 + ((i * 3) % 8);
+    // 2. Seed 55 to 95 direct paid thalis TODAY (Day + Evening) + 30 past-week history thalis per mess
+    const todayDirectCount = 55 + ((i * 7) % 41); // 55-95 direct walk-in thalis today
+    const pastDirectCount = 30 + ((i * 3) % 16); // recent week history for Day-by-Day Sales
+    const totalDirectCount = todayDirectCount + pastDirectCount;
     let thaliGrossTotal = 0;
-    for (let d = 0; d < directCount; d++) {
+
+    for (let d = 0; d < totalDirectCount; d++) {
       const student = DEMO_STUDENTS[(i + d + 2) % DEMO_STUDENTS.length];
       const thali = activeThalis[d % activeThalis.length];
-      const daysAgo = d < 2 ? 0 : (d % 6) + 1;
+      const isToday = d < todayDirectCount;
+      const daysAgo = isToday ? 0 : (d % 10) + 1;
       const orderDateStr = formatISTDateOffset(daysAgo);
-      const isLunch = d % 2 === 0;
-      const isServed = daysAgo > 0 || d === 0;
+      const isLunch = d % 2 === 0; // Split across Day (Lunch) & Evening (Dinner)
+      const isServed = !isToday || d % 4 !== 0; // Past days 100% served; today 75% served, 25% active queue
       const orderTs = new Date(Date.now() - daysAgo * 86400000);
 
-      await Order.create({
+      orderBatch.push({
         messId: messDoc._id,
         messName: spec.name,
         userId: `demo_uid_${(i + d + 2) % DEMO_STUDENTS.length}`,
@@ -786,10 +811,10 @@ async function run() {
         amount: thali.sellingPrice,
         paymentStatus: "paid",
         paymentMethod: "phonepe_upi",
-        utrNumber: `PPDEMO${String(i + 1).padStart(2, "0")}${String(d + 1).padStart(3, "0")}`,
+        utrNumber: `PPDM${String(i + 1).padStart(2, "0")}${String(d + 1).padStart(4, "0")}`,
         verifiedAt: orderTs,
         verifiedBy: "phonepe_pg_webhook",
-        token: `MESSTA-T${String(i + 1).padStart(2, "0")}${String(d + 1).padStart(2, "0")}`,
+        token: `MS-T${String(i + 1).padStart(2, "0")}${String(d + 1).padStart(3, "0")}`,
         tokenStatus: isServed ? "redeemed" : "active",
         redeemedAt: isServed ? orderTs : null,
         scannedByStaffName: isServed ? "Counter Desk" : null,
@@ -801,13 +826,14 @@ async function run() {
       createdOrders++;
     }
 
-    // Seed partial SettlementPayout for half of the messes so Admin shows both Settled & Pending Payouts
-    if (i % 2 === 0) {
+    // 3. Seed realistic partial SettlementPayouts across messes (~55-70% settled on 12 messes)
+    if (i % 3 !== 2) {
       const thaliNet = Math.round(thaliGrossTotal * 0.95 * 100) / 100;
       const totalDue = thaliNet + passOwnerTotal;
-      const partialSettled = Math.round(totalDue * 0.6);
+      const settledRatio = 0.55 + (i % 3) * 0.08;
+      const partialSettled = Math.round(totalDue * settledRatio);
       if (partialSettled > 0) {
-        await SettlementPayout.create({
+        payoutBatch.push({
           messId: messDoc._id,
           gateway: "razorpay",
           payoutId: `SET-DEMO-${String(i + 1).padStart(3, "0")}`,
@@ -825,6 +851,18 @@ async function run() {
 
     createdMesses++;
   }
+
+  // Batch insert in chunks of 500 for fast Atlas writes
+  const insertInChunks = async (Model, docs) => {
+    for (let idx = 0; idx < docs.length; idx += 500) {
+      await Model.insertMany(docs.slice(idx, idx + 500), { ordered: false });
+    }
+  };
+
+  console.log(`⏳ Writing ${subBatch.length} passes, ${orderBatch.length} orders, ${payoutBatch.length} payouts...`);
+  await insertInChunks(Subscription, subBatch);
+  await insertInChunks(Order, orderBatch);
+  if (payoutBatch.length > 0) await SettlementPayout.insertMany(payoutBatch, { ordered: false });
 
   const totalMessesNow = await Mess.countDocuments();
   console.log(

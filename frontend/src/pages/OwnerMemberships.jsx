@@ -600,7 +600,7 @@ export default function OwnerMemberships() {
             </div>
 
             {/* Mobile Stacked Cards */}
-            <div className="md:hidden divide-y divide-gray-100">
+            <div className="md:hidden divide-y divide-gray-100 max-h-[420px] overflow-y-auto pr-1">
               {loading ? (
                 <div className="py-8 text-center text-gray-400 text-xs">Loading student passes...</div>
               ) : filteredSubscribers.length === 0 ? (
@@ -671,7 +671,7 @@ export default function OwnerMemberships() {
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto max-h-[420px] overflow-y-auto pr-1">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-gray-100 text-[10px] font-black text-gray-400 uppercase tracking-wider">

@@ -807,6 +807,29 @@ exports.getMasterAdminOverview = async (req, res) => {
 
     const todayDateStr = new Date().toISOString().split("T")[0];
 
+    // Pre-group records by messId in O(N) so large datasets aggregate fast
+    const ordersByMess = new Map();
+    for (const o of orders) {
+      if (!o.messId) continue;
+      const k = o.messId.toString();
+      if (!ordersByMess.has(k)) ordersByMess.set(k, []);
+      ordersByMess.get(k).push(o);
+    }
+    const subsByMess = new Map();
+    for (const s of subscriptions) {
+      if (!s.messId) continue;
+      const k = s.messId.toString();
+      if (!subsByMess.has(k)) subsByMess.set(k, []);
+      subsByMess.get(k).push(s);
+    }
+    const payoutsByMess = new Map();
+    for (const p of payouts) {
+      if (!p.messId) continue;
+      const k = p.messId.toString();
+      if (!payoutsByMess.has(k)) payoutsByMess.set(k, []);
+      payoutsByMess.get(k).push(p);
+    }
+
     let macroGMV = 0;
     let macroPlatformCommission = 0;
     let macroThaliCommission = 0;
@@ -823,9 +846,9 @@ exports.getMasterAdminOverview = async (req, res) => {
       const messIdStr = (m._id || m.id).toString();
 
       // Mess specific orders & passes
-      const messOrders = orders.filter((o) => o.messId && o.messId.toString() === messIdStr);
-      const messSubs = subscriptions.filter((s) => s.messId && s.messId.toString() === messIdStr);
-      const messPayouts = payouts.filter((p) => p.messId && p.messId.toString() === messIdStr);
+      const messOrders = ordersByMess.get(messIdStr) || [];
+      const messSubs = subsByMess.get(messIdStr) || [];
+      const messPayouts = payoutsByMess.get(messIdStr) || [];
 
       // 1. Daily Thali Sales (Single plates)
       const directThaliOrders = messOrders.filter((o) => o.bookingType !== "membership_token");
