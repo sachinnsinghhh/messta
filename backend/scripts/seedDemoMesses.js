@@ -13,9 +13,37 @@ require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") }
 const mongoose = require("mongoose");
 const Mess = require("../src/models/mess");
 const MessPlan = require("../src/models/MessPlan");
+const Order = require("../src/models/order");
+const Subscription = require("../src/models/Subscription");
+const SettlementPayout = require("../src/models/SettlementPayout");
 const { calculateMembershipPricing } = require("../src/utils/membershipPricing");
 
 const DEMO_OWNER_EMAIL = "demo.partner@messta.in";
+
+const DEMO_STUDENTS = [
+  { name: "Aarav Kulkarni", email: "aarav.k@demo.messta.in", phone: "9822011001" },
+  { name: "Sneha Deshmukh", email: "sneha.d@demo.messta.in", phone: "9822011002" },
+  { name: "Rohan Patil", email: "rohan.p@demo.messta.in", phone: "9822011003" },
+  { name: "Priya Joshi", email: "priya.j@demo.messta.in", phone: "9822011004" },
+  { name: "Omkar Shinde", email: "omkar.s@demo.messta.in", phone: "9822011005" },
+  { name: "Tanvi More", email: "tanvi.m@demo.messta.in", phone: "9822011006" },
+  { name: "Yash Kadam", email: "yash.k@demo.messta.in", phone: "9822011007" },
+  { name: "Ananya Gokhale", email: "ananya.g@demo.messta.in", phone: "9822011008" },
+  { name: "Siddharth Pawar", email: "sid.p@demo.messta.in", phone: "9822011009" },
+  { name: "Neha Bhosale", email: "neha.b@demo.messta.in", phone: "9822011010" },
+];
+
+const DEMO_BANKS = [
+  { bankName: "HDFC Bank", ifscPrefix: "HDFC00010" },
+  { bankName: "State Bank of India", ifscPrefix: "SBIN00045" },
+  { bankName: "ICICI Bank", ifscPrefix: "ICIC00008" },
+  { bankName: "Bank of Maharashtra", ifscPrefix: "MAHB00003" },
+];
+
+const formatISTDateOffset = (daysAgo = 0) => {
+  const istMs = Date.now() + 5.5 * 60 * 60 * 1000 - daysAgo * 86400000;
+  return new Date(istMs).toISOString().split("T")[0];
+};
 
 const FOOD_IMAGES = {
   vegThali1: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=800&q=80",
@@ -510,15 +538,20 @@ async function run() {
   await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
   console.log("✓ Connected to MongoDB Atlas");
 
-  // Always clean existing demo messes tagged with DEMO_OWNER_EMAIL first
+  // Always clean existing demo messes & their linked demo activity first
   // so re-running never duplicates and --cleanup removes them cleanly
   const existingDemoMesses = await Mess.find({ ownerEmail: DEMO_OWNER_EMAIL }).select("_id name");
   const existingDemoIds = existingDemoMesses.map((m) => m._id);
 
   if (existingDemoIds.length > 0) {
-    await MessPlan.deleteMany({ messId: { $in: existingDemoIds } });
+    await Promise.all([
+      Order.deleteMany({ messId: { $in: existingDemoIds } }),
+      Subscription.deleteMany({ messId: { $in: existingDemoIds } }),
+      SettlementPayout.deleteMany({ messId: { $in: existingDemoIds } }),
+      MessPlan.deleteMany({ messId: { $in: existingDemoIds } }),
+    ]);
     await Mess.deleteMany({ _id: { $in: existingDemoIds } });
-    console.log(`🧹 Cleared ${existingDemoIds.length} existing demo messes & their plans.`);
+    console.log(`🧹 Cleared ${existingDemoIds.length} existing demo messes & linked demo orders/passes/payouts.`);
   }
 
   if (isCleanup) {
@@ -529,12 +562,19 @@ async function run() {
 
   let createdMesses = 0;
   let createdPlans = 0;
+  let createdSubs = 0;
+  let createdOrders = 0;
+  let createdPayouts = 0;
+
+  const todayStr = formatISTDateOffset(0);
 
   for (let i = 0; i < DEMO_MESSES.length; i++) {
     const spec = DEMO_MESSES[i];
     const capScale = spec.seatingCapacity / 100;
     const lBooked = [6 + (i % 9), 14 + (i % 10), 8 + (i % 7), 3 + (i % 5)];
     const dBooked = [5 + (i % 8), 11 + (i % 9), 7 + (i % 8), 2 + (i % 6)];
+    const bankCfg = DEMO_BANKS[i % DEMO_BANKS.length];
+    const acctEnding = String(4100 + i * 37);
 
     const messDoc = await Mess.create({
       name: spec.name,
@@ -564,6 +604,19 @@ async function run() {
       },
       complianceDocs: {
         fssaiNumber: `215260${String(10000000 + i * 137).slice(0, 8)}`,
+        fssaiCertificateUrl: spec.imageUrl,
+        fssaiExpiryDate: "2028-11-30",
+        ownerIdType: "Aadhaar Card",
+        ownerIdNumber: `XXXX-XXXX-${acctEnding}`,
+        establishmentProofType: "Commercial Electricity Bill",
+        electricityConsumerNumber: `MSEDCL-PUN-${71020 + i}`,
+      },
+      bankDetails: {
+        accountHolderName: spec.name,
+        accountNumber: `50200089${acctEnding}`,
+        ifscCode: `${bankCfg.ifscPrefix}${String(19 + i).padStart(2, "0")}`,
+        bankName: `${bankCfg.bankName} ${spec.locality}`,
+        upiId: `${spec.name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14)}@okaxis`,
       },
     });
 
@@ -621,11 +674,162 @@ async function run() {
       { $set: { activeThalis, pricePerMeal: minPrice } }
     );
 
+    // Seed Demo Subscriptions (2 to 5 active passholders per mess)
+    const subCount = 2 + (i % 4);
+    let passOwnerTotal = 0;
+    for (let s = 0; s < subCount; s++) {
+      const student = DEMO_STUDENTS[(i + s) % DEMO_STUDENTS.length];
+      const chosenPlan = createdPlanDocs[s % createdPlanDocs.length];
+      const pricing = calculateMembershipPricing(chosenPlan.price);
+      const usedTokens = 3 + ((i + s) % 12);
+      const remainingTokens = Math.max(1, chosenPlan.totalTokens - usedTokens);
+      const slotToken = `MESSTA-D${String(i + 1).padStart(2, "0")}${s}`;
+      const subCreatedDate = new Date(Date.now() - ((s + 1) * 2) * 86400000);
+
+      await Subscription.create({
+        userId: `demo_uid_${(i + s) % DEMO_STUDENTS.length}`,
+        userName: student.name,
+        userEmail: student.email,
+        userPhone: student.phone,
+        messId: messDoc._id,
+        planId: chosenPlan._id,
+        planName: chosenPlan.planName,
+        category: chosenPlan.category,
+        mealsPerDay: chosenPlan.mealsPerDay,
+        frequency: chosenPlan.frequency,
+        passCode: `PASS-DM${String(i + 1).padStart(2, "0")}${s}`,
+        totalTokens: chosenPlan.totalTokens,
+        remainingTokens,
+        status: "active",
+        paymentStatus: "paid",
+        amountPaid: pricing.totalPrice,
+        basePlanPrice: pricing.basePrice,
+        platformCommission: pricing.commission,
+        isCommunityMember: true,
+        dailyRedemptions: [
+          {
+            tokenCode: `${slotToken}A`,
+            date: formatISTDateOffset(1),
+            mealType: "LUNCH (12:30 PM – 01:00 PM)",
+            timeSlot: "12:30 PM – 01:00 PM",
+            thaliName: activeThalis[0].name,
+            thaliCategory: activeThalis[0].category,
+            status: "served",
+            servedAt: new Date(Date.now() - 86400000),
+            scannedByStaffName: "Counter Desk",
+          },
+          {
+            tokenCode: slotToken,
+            date: todayStr,
+            mealType: "LUNCH (12:30 PM – 01:00 PM)",
+            timeSlot: "12:30 PM – 01:00 PM",
+            thaliName: activeThalis[0].name,
+            thaliCategory: activeThalis[0].category,
+            status: "pending",
+          },
+        ],
+        createdAt: subCreatedDate,
+        updatedAt: subCreatedDate,
+      });
+
+      passOwnerTotal += pricing.basePrice;
+      createdSubs++;
+
+      // Companion active Order for Live Counter Confirmed Queue today
+      await Order.create({
+        messId: messDoc._id,
+        messName: spec.name,
+        userId: `demo_uid_${(i + s) % DEMO_STUDENTS.length}`,
+        userEmail: student.email,
+        userPhone: student.phone,
+        userName: student.name,
+        mealType: "Lunch",
+        timeSlot: "12:30 PM – 01:00 PM",
+        thaliName: activeThalis[0].name,
+        thaliCategory: activeThalis[0].category,
+        bookingType: "membership_token",
+        bookingDate: todayStr,
+        amount: 0,
+        paymentStatus: "paid",
+        paymentMethod: "token_pass",
+        token: slotToken,
+        tokenStatus: "active",
+      });
+      createdOrders++;
+    }
+
+    // Seed Direct Paid Thali Orders (5 to 12 orders across recent days + today)
+    const directCount = 5 + ((i * 3) % 8);
+    let thaliGrossTotal = 0;
+    for (let d = 0; d < directCount; d++) {
+      const student = DEMO_STUDENTS[(i + d + 2) % DEMO_STUDENTS.length];
+      const thali = activeThalis[d % activeThalis.length];
+      const daysAgo = d < 2 ? 0 : (d % 6) + 1;
+      const orderDateStr = formatISTDateOffset(daysAgo);
+      const isLunch = d % 2 === 0;
+      const isServed = daysAgo > 0 || d === 0;
+      const orderTs = new Date(Date.now() - daysAgo * 86400000);
+
+      await Order.create({
+        messId: messDoc._id,
+        messName: spec.name,
+        userId: `demo_uid_${(i + d + 2) % DEMO_STUDENTS.length}`,
+        userEmail: student.email,
+        userPhone: student.phone,
+        userName: student.name,
+        mealType: isLunch ? "Lunch" : "Dinner",
+        timeSlot: isLunch ? "12:30 PM – 01:00 PM" : "08:00 PM – 08:30 PM",
+        thaliName: thali.name,
+        thaliCategory: thali.category,
+        bookingType: "direct_payment",
+        bookingDate: orderDateStr,
+        amount: thali.sellingPrice,
+        paymentStatus: "paid",
+        paymentMethod: "phonepe_upi",
+        utrNumber: `PPDEMO${String(i + 1).padStart(2, "0")}${String(d + 1).padStart(3, "0")}`,
+        verifiedAt: orderTs,
+        verifiedBy: "phonepe_pg_webhook",
+        token: `MESSTA-T${String(i + 1).padStart(2, "0")}${String(d + 1).padStart(2, "0")}`,
+        tokenStatus: isServed ? "redeemed" : "active",
+        redeemedAt: isServed ? orderTs : null,
+        scannedByStaffName: isServed ? "Counter Desk" : null,
+        createdAt: orderTs,
+        updatedAt: orderTs,
+      });
+
+      thaliGrossTotal += thali.sellingPrice;
+      createdOrders++;
+    }
+
+    // Seed partial SettlementPayout for half of the messes so Admin shows both Settled & Pending Payouts
+    if (i % 2 === 0) {
+      const thaliNet = Math.round(thaliGrossTotal * 0.95 * 100) / 100;
+      const totalDue = thaliNet + passOwnerTotal;
+      const partialSettled = Math.round(totalDue * 0.6);
+      if (partialSettled > 0) {
+        await SettlementPayout.create({
+          messId: messDoc._id,
+          gateway: "razorpay",
+          payoutId: `SET-DEMO-${String(i + 1).padStart(3, "0")}`,
+          utrNumber: `UTR412290${String(100 + i)}`,
+          grossAmount: partialSettled,
+          feeDeductions: 0,
+          netDeposited: partialSettled,
+          status: "processed",
+          bankAccountEnding: acctEnding,
+          settlementDate: new Date(Date.now() - 2 * 86400000),
+        });
+        createdPayouts++;
+      }
+    }
+
     createdMesses++;
   }
 
   const totalMessesNow = await Mess.countDocuments();
-  console.log(`✅ Created ${createdMesses} verified Pune demo messes & ${createdPlans} membership plans.`);
+  console.log(
+    `✅ Seeded ${createdMesses} demo messes, ${createdPlans} plans, ${createdSubs} passholders, ${createdOrders} orders, and ${createdPayouts} payouts.`
+  );
   console.log(`📊 Total messes currently in MongoDB: ${totalMessesNow} (including your real messes).`);
 
   await mongoose.disconnect();
