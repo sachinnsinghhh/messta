@@ -9,8 +9,6 @@ const CUISINE_OPTIONS = [
   "Both Veg & Non-Veg",
 ];
 
-const POPULAR_HUBS = ["FC Road", "Kothrud", "Karve Nagar", "Viman Nagar", "Hinjewadi", "Katraj"];
-
 export default function FindMess() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get("search") || "";
@@ -110,11 +108,6 @@ export default function FindMess() {
     return list;
   }, [messes, searchTerm, selectedCuisine, onlyOpen, sortBy]);
 
-  const handleHubClick = (hub) => {
-    setSearchTerm(hub);
-    setSearchParams({ search: hub });
-  };
-
   const handleResetFilters = () => {
     setSearchTerm("");
     setSelectedCuisine("All");
@@ -131,7 +124,7 @@ export default function FindMess() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-              Messes in Pune
+              Messes
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">
               Find verified mess canteens and daily thalis near student campuses.
@@ -163,7 +156,7 @@ export default function FindMess() {
             </span>
             <input
               type="text"
-              placeholder="Search by area (Kothrud, FC Road, Hinjewadi) or mess name..."
+              placeholder="Search by area, city, or mess name..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -203,25 +196,6 @@ export default function FindMess() {
           </button>
         </div>
 
-        {/* Quick Hub Chips (Horizontal swipe strip on mobile) */}
-        <div className="flex items-center gap-2 pt-1 text-xs overflow-x-auto no-scrollbar sm:flex-wrap pb-1">
-          <span className="text-gray-500 font-medium text-xs shrink-0">Campus Hubs:</span>
-          {POPULAR_HUBS.map((hub) => (
-            <button
-              key={hub}
-              type="button"
-              onClick={() => handleHubClick(hub)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
-                searchTerm.toLowerCase() === hub.toLowerCase()
-                  ? "bg-orange-600 text-white"
-                  : "bg-gray-100 hover:bg-gray-200 text-gray-700"
-              }`}
-            >
-              {hub}
-            </button>
-          ))}
-        </div>
-
         {/* Cuisine Chips */}
         <div className="flex items-center gap-2 pt-3 border-t border-gray-100 overflow-x-auto no-scrollbar sm:flex-wrap">
           {CUISINE_OPTIONS.map((c) => (
@@ -245,7 +219,7 @@ export default function FindMess() {
       <div className="space-y-4">
         <div className="flex justify-between items-center px-1">
           <span className="text-xs font-semibold text-stone-500">
-            Showing <strong className="text-stone-900 font-bold">{filteredMesses.length}</strong> outlets in Pune
+            Showing <strong className="text-stone-900 font-bold">{filteredMesses.length}</strong> outlets
           </span>
 
           {(searchTerm || selectedCuisine !== "All" || onlyOpen) && (

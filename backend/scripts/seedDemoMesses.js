@@ -22,7 +22,7 @@ const FOOD_IMAGES = {
   vegThali2: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
   specialThali: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80",
   nonVeg1: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80",
-  eggCurry: "https://images.unsplash.com/photo-1598515214211-89d3c73ae398?auto=format&fit=crop&w=800&q=80",
+  eggCurry: "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=80",
 };
 
 const computeThaliPriceFromPlan = (plan) => {
