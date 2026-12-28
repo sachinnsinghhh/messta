@@ -1,7 +1,8 @@
 import { API_BASE_URL } from "../config/api";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import MessCard from "../components/MessCard";
+import { fetchWithRetry } from "../utils/fetchWithRetry";
 
 const CUISINE_OPTIONS = [
   "All",
@@ -19,6 +20,9 @@ export default function FindMess() {
   const [sortBy, setSortBy] = useState("recommended");
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [wakingServer, setWakingServer] = useState(false);
+  const [fetchError, setFetchError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
 
   // Sync initial query param if present
   useEffect(() => {
@@ -27,12 +31,30 @@ export default function FindMess() {
     }
   }, [initialSearch, searchTerm]);
 
+  const handleRetryFetch = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
+
   useEffect(() => {
     let ignore = false;
+    const controller = new AbortController();
     const fetchMesses = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`${API_BASE_URL}/api/mess?showAll=true`);
+        setFetchError("");
+        setWakingServer(false);
+        const res = await fetchWithRetry(
+          `${API_BASE_URL}/api/mess?showAll=true`,
+          { signal: controller.signal },
+          {
+            retries: 3,
+            retryDelayMs: 2500,
+            timeoutMs: 22000,
+            onRetry: () => {
+              if (!ignore) setWakingServer(true);
+            },
+          }
+        );
         if (!res.ok) throw new Error("Failed to load listings");
         const result = await res.json();
 
@@ -44,18 +66,26 @@ export default function FindMess() {
           }
         }
       } catch (err) {
+        if (err.name === "AbortError") return;
         console.warn("Backend load error:", err.message);
-        if (!ignore) setMesses([]);
+        if (!ignore) {
+          setMesses([]);
+          setFetchError("Server is waking up or temporarily unreachable. Please retry in a few seconds.");
+        }
       } finally {
-        if (!ignore) setLoading(false);
+        if (!ignore) {
+          setLoading(false);
+          setWakingServer(false);
+        }
       }
     };
 
     fetchMesses();
     return () => {
       ignore = true;
+      controller.abort();
     };
-  }, []);
+  }, [reloadTick]);
 
   // Multi-facet search and sorting algorithm
   const filteredMesses = useMemo(() => {
@@ -234,10 +264,32 @@ export default function FindMess() {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="bg-white rounded-3xl h-80 animate-pulse border border-stone-200" />
-            ))}
+          <div className="space-y-4">
+            {wakingServer && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs font-semibold text-amber-900 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+                <span>Waking up MESSTA server (cold start takes 20–45 seconds)...</span>
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="bg-white rounded-3xl h-80 animate-pulse border border-stone-200" />
+              ))}
+            </div>
+          </div>
+        ) : fetchError ? (
+          <div className="bg-white rounded-2xl p-10 text-center border border-amber-200 space-y-3">
+            <h3 className="text-base font-bold text-gray-900">Server Waking Up</h3>
+            <p className="text-xs text-gray-500 max-w-sm mx-auto">{fetchError}</p>
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={handleRetryFetch}
+                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs rounded-lg transition cursor-pointer"
+              >
+                Retry Loading Messes
+              </button>
+            </div>
           </div>
         ) : filteredMesses.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 text-center border border-gray-200 space-y-3">

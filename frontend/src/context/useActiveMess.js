@@ -2,6 +2,7 @@ import { API_BASE_URL } from "../config/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "./useAuth";
 import { getStoredAdminKey } from "../config/adminSecurity";
+import { fetchWithRetry } from "../utils/fetchWithRetry";
 
 const STORAGE_KEY = "messta_activeMessId";
 
@@ -32,25 +33,34 @@ export function useActiveMess(passedUser) {
 
   useEffect(() => {
     let ignore = false;
+    const controller = new AbortController();
 
     async function loadMesses() {
       try {
         setLoadingMesses(true);
+        setError("");
 
         // 1. If regular mess owner, auto-claim pre-created mess matching their email once per session/refresh
         if (!isSuperAdmin && activeRole === "owner" && currentUser?.email && !hasClaimedRef.current) {
           try {
-            await fetch(`${API_BASE_URL}/api/mess/claim-by-email`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                email: currentUser.email,
-                uid: currentUser.uid || "",
-              }),
-            });
+            await fetchWithRetry(
+              `${API_BASE_URL}/api/mess/claim-by-email`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                signal: controller.signal,
+                body: JSON.stringify({
+                  email: currentUser.email,
+                  uid: currentUser.uid || "",
+                }),
+              },
+              { retries: 1, timeoutMs: 15000 }
+            );
             hasClaimedRef.current = true;
           } catch (claimErr) {
-            console.warn("Auto-claim check notice:", claimErr.message);
+            if (claimErr.name !== "AbortError") {
+              console.warn("Auto-claim check notice:", claimErr.message);
+            }
           }
         }
 
@@ -66,7 +76,11 @@ export function useActiveMess(passedUser) {
           url += `&ownerEmail=${encodeURIComponent(currentUser.email)}&ownerUid=${encodeURIComponent(currentUser.uid || "")}`;
         }
 
-        const res = await fetch(url, { headers });
+        const res = await fetchWithRetry(
+          url,
+          { headers, signal: controller.signal },
+          { retries: 3, retryDelayMs: 2500, timeoutMs: 22000 }
+        );
         if (!res.ok) throw new Error("Failed to load outlets");
         const result = await res.json();
         const list = result.data || [];
@@ -95,7 +109,7 @@ export function useActiveMess(passedUser) {
           }
         }
       } catch (err) {
-        if (!ignore) setError(err.message);
+        if (!ignore && err.name !== "AbortError") setError(err.message);
       } finally {
         if (!ignore) setLoadingMesses(false);
       }
@@ -112,6 +126,7 @@ export function useActiveMess(passedUser) {
     window.addEventListener("messta_mess_changed", handleMessChanged);
     return () => {
       ignore = true;
+      controller.abort();
       window.removeEventListener("messta_mess_changed", handleMessChanged);
     };
   }, [refreshKey, activeMessId, isSuperAdmin, activeRole, currentUser?.email, currentUser?.uid]);

@@ -1,8 +1,9 @@
 import { API_BASE_URL } from "../config/api";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import MessCard from "../components/MessCard";
 import messtaLogo from "../assets/messta-logo.png";
+import { fetchWithRetry } from "../utils/fetchWithRetry";
 
 // Known reference geo-coordinates for major Pune student & college areas
 const PUNE_LOCALITY_COORDS = {
@@ -77,6 +78,9 @@ export default function Home() {
   const [allMesses, setAllMesses] = useState([]);
   const [searchArea, setSearchArea] = useState("");
   const [loading, setLoading] = useState(true);
+  const [wakingServer, setWakingServer] = useState(false);
+  const [fetchError, setFetchError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const navigate = useNavigate();
 
@@ -120,13 +124,31 @@ export default function Home() {
   }, []);
 
 
+  const handleRetryFetch = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
+
   // Fetch complete listings to allow full radius calculations
   useEffect(() => {
     let isCancelled = false;
+    const controller = new AbortController();
     const fetchMessData = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`${API_BASE_URL}/api/mess?showAll=true`);
+        setFetchError("");
+        setWakingServer(false);
+        const res = await fetchWithRetry(
+          `${API_BASE_URL}/api/mess?showAll=true`,
+          { signal: controller.signal },
+          {
+            retries: 3,
+            retryDelayMs: 2500,
+            timeoutMs: 22000,
+            onRetry: () => {
+              if (!isCancelled) setWakingServer(true);
+            },
+          }
+        );
         if (!res.ok) throw new Error("Server response was not ok");
         const result = await res.json();
 
@@ -137,13 +159,16 @@ export default function Home() {
             setAllMesses([]);
           }
         }
-      } catch {
+      } catch (err) {
+        if (err.name === "AbortError") return;
         if (!isCancelled) {
           setAllMesses([]);
+          setFetchError("MESSTA server is waking up. Please tap Retry in a few seconds.");
         }
       } finally {
         if (!isCancelled) {
           setLoading(false);
+          setWakingServer(false);
         }
       }
     };
@@ -151,8 +176,9 @@ export default function Home() {
     fetchMessData();
     return () => {
       isCancelled = true;
+      controller.abort();
     };
-  }, []);
+  }, [reloadTick]);
 
   // Auto-detect if browser already granted location permission
   useEffect(() => {
@@ -579,13 +605,35 @@ export default function Home() {
 
         {/* Loading Skeletons */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((n) => (
-              <div
-                key={n}
-                className="bg-white rounded-3xl h-80 animate-pulse border border-stone-200"
-              />
-            ))}
+          <div className="space-y-4">
+            {wakingServer && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs font-semibold text-amber-900 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+                <span>Waking up MESSTA server (cold start takes 20–45 seconds)...</span>
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="bg-white rounded-3xl h-80 animate-pulse border border-stone-200"
+                />
+              ))}
+            </div>
+          </div>
+        ) : fetchError ? (
+          <div className="p-10 text-center bg-white rounded-3xl border border-amber-200 shadow-xs space-y-3">
+            <h3 className="text-base font-bold text-stone-900">Server Waking Up</h3>
+            <p className="text-xs text-stone-500 max-w-md mx-auto">{fetchError}</p>
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={handleRetryFetch}
+                className="px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl transition cursor-pointer"
+              >
+                Retry Loading Messes
+              </button>
+            </div>
           </div>
         ) : displayedMesses.length === 0 ? (
           <div className="p-12 text-center bg-white rounded-3xl border border-stone-200 shadow-xs space-y-4">

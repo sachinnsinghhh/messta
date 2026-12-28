@@ -95,6 +95,14 @@ export default function Navbar() {
                   >
                     Settlements
                   </Link>
+                  <Link
+                    to="/partner-plans"
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      isActive("/partner-plans") ? "bg-orange-50 text-orange-600" : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
+                    }`}
+                  >
+                    Platform Plans
+                  </Link>
 
                   {/* SuperAdmin quick toggle to jump to Platform Finance Console */}
                   {activeRole === "admin" && (
@@ -292,22 +300,43 @@ export default function Navbar() {
             </span>
           </div>
 
-          {activeRole === "admin" && (
+          {(activeRole === "admin" || activeRole === "owner") && (
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <Link
-                to="/admin/finance"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-2.5 px-3 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold text-center"
-              >
-                Admin Finance
-              </Link>
-              <Link
-                to="/owner/meals"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-2.5 px-3 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold text-center"
-              >
-                Mess Portal
-              </Link>
+              {activeRole === "admin" ? (
+                <>
+                  <Link
+                    to="/admin/finance"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-2.5 px-3 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold text-center"
+                  >
+                    Admin Finance
+                  </Link>
+                  <Link
+                    to="/owner/meals"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-2.5 px-3 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold text-center"
+                  >
+                    Mess Portal
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/owner/finance"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-2.5 px-3 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold text-center"
+                  >
+                    Settlements
+                  </Link>
+                  <Link
+                    to="/partner-plans"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="py-2.5 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold text-center"
+                  >
+                    Platform Plans
+                  </Link>
+                </>
+              )}
             </div>
           )}
 

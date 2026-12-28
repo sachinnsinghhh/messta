@@ -1,5 +1,5 @@
 // Messta Service Worker: PWA Direct Install Engine & Web Push
-const CACHE_NAME = "messta-cache-v3";
+const CACHE_NAME = "messta-cache-v4";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

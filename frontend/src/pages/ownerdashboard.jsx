@@ -17,6 +17,7 @@ export default function OwnerDashboard() {
     activeMessId,
     activeMess,
     loadingMesses,
+    error: messLoadError,
     switchMess,
     deleteMess,
     refreshMesses,
@@ -805,7 +806,7 @@ export default function OwnerDashboard() {
               className="w-full sm:w-auto appearance-none bg-stone-50 border border-stone-300 hover:border-stone-400 text-stone-900 text-xs sm:text-sm font-medium py-2 pl-3 pr-8 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition cursor-pointer"
             >
               {allMesses.length === 0 ? (
-                <option value="">No Outlets Found</option>
+                <option value="">{loadingMesses ? "Waking up server..." : "No Outlets Found"}</option>
               ) : (
                 allMesses.map((m) => (
                   <option key={m._id || m.id} value={m._id || m.id}>
@@ -1076,7 +1077,21 @@ export default function OwnerDashboard() {
 
         {showMessCollection && (
           <div className="mt-4">
-        {allMesses.length === 0 ? (
+        {messLoadError ? (
+          <div className="p-8 text-center border-2 border-dashed border-amber-200 rounded-xl bg-amber-50/70 space-y-3">
+            <h3 className="text-sm font-bold text-stone-900">Server Waking Up</h3>
+            <p className="text-xs text-stone-600 max-w-sm mx-auto">
+              Could not load mess outlets ({messLoadError}). Wait a moment and click Retry.
+            </p>
+            <button
+              type="button"
+              onClick={refreshMesses}
+              className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-lg transition cursor-pointer"
+            >
+              Retry Loading Outlets
+            </button>
+          </div>
+        ) : allMesses.length === 0 ? (
           <div className="p-8 text-center border-2 border-dashed border-stone-200 rounded-xl bg-stone-50/50 space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mx-auto text-xl">
               🏪

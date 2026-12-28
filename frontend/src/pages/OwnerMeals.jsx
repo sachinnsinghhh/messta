@@ -40,6 +40,7 @@ export default function OwnerMeals() {
     activeMessId,
     activeMess,
     loadingMesses,
+    error: messLoadError,
     switchMess,
     refreshMesses,
   } = useActiveMess(currentUser);
@@ -598,8 +599,22 @@ export default function OwnerMeals() {
         </select>
       </div>
 
-      {/* ── FIRST-TIME ONBOARDING NOTICE (If owner has not added any mess yet) ── */}
-      {!loadingMesses && allMesses.length === 0 && (
+      {/* ── FIRST-TIME ONBOARDING OR SERVER RETRY NOTICE ── */}
+      {!loadingMesses && messLoadError ? (
+        <div className="bg-amber-50 border border-amber-200 rounded-3xl p-7 text-center space-y-3">
+          <h3 className="text-lg font-bold text-stone-900">Server Waking Up</h3>
+          <p className="text-xs sm:text-sm text-stone-600 max-w-md mx-auto">
+            Could not fetch your outlets yet ({messLoadError}). Wait a few seconds and click Retry.
+          </p>
+          <button
+            type="button"
+            onClick={refreshMesses}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-sm transition cursor-pointer"
+          >
+            <span>Retry Loading Outlets</span>
+          </button>
+        </div>
+      ) : !loadingMesses && allMesses.length === 0 && (
         <div className="bg-orange-50/80 border border-orange-200 rounded-3xl p-7 text-center space-y-3 animate-in fade-in duration-300">
           <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mx-auto text-2xl font-bold">
             🍽️
