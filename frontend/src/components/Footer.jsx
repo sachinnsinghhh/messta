@@ -63,6 +63,9 @@ export default function Footer() {
               <Link to="/owner/finance" className="hover:text-[var(--brand-primary)] transition">
                 Earnings &amp; Payouts
               </Link>
+              <Link to="/partner-plans" className="hover:text-[var(--brand-primary)] transition">
+                Partner Platform Plans
+              </Link>
             </div>
           </div>
 

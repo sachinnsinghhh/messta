@@ -15,6 +15,7 @@ import AdminVerification from "./pages/AdminVerification";
 import SuperAdminFinance from "./pages/SuperAdminFinance";
 import PaymentStatus from "./pages/PaymentStatus";
 import { AboutPage, TermsPage, PrivacyPage, RefundPolicyPage, ContactPage } from "./pages/LegalPages";
+import { PartnerPlansPage } from "./components/PartnerPlatformPlans";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { PwaProvider } from "./context/PwaContext";
@@ -74,6 +75,7 @@ export default function App() {
 
             {/* Public KYC & Legal Compliance Pages */}
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/partner-plans" element={<PartnerPlansPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/refund-policy" element={<RefundPolicyPage />} />

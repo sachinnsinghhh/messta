@@ -1,6 +1,7 @@
 import { API_BASE_URL } from "../config/api";
 import { useState, useEffect, useMemo } from "react";
 import { useActiveMess } from "../context/useActiveMess";
+import { PartnerPlatformPlans } from "../components/PartnerPlatformPlans";
 
 export default function OwnerFinance() {
   const { allMesses, activeMessId, activeMess, loadingMesses, switchMess } = useActiveMess();
@@ -402,6 +403,9 @@ export default function OwnerFinance() {
         )}
 
       </div>
+
+      {/* ── PARTNER PLATFORM FEE & SUBSCRIPTION PLANS (FOR KYC VERIFICATION) ── */}
+      <PartnerPlatformPlans defaultOpen={true} />
 
     </div>
   );
