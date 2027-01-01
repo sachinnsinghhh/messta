@@ -34,7 +34,7 @@ const messSchema = new mongoose.Schema(
     phone: { type: String, default: "+91 98765 43210" },
     imageUrl: {
       type: String,
-      default: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&q=80&w=800",
+      default: "/dishes/paneer-butter-masala-thali.jpg",
     },
     seatingCapacity: { type: Number, default: 40, min: 0 },
     isOpen: { type: Boolean, default: true },

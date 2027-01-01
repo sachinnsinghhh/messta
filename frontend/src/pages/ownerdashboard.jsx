@@ -11,6 +11,7 @@ import {
   DEFAULT_PUNE_LNG,
   hasExactCoordinates,
 } from "../utils/mapNavigation";
+import { pickDishImageForMess } from "../utils/dishImages";
 
 const createEmptyMessAddress = () => ({
   street: "",
@@ -429,7 +430,12 @@ export default function OwnerDashboard() {
           phone: newPhone || "+91 98765 43210",
           seatingCapacity: Number(newCapacity),
           pricePerMeal: 65,
-          imageUrl: newImageUrl || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600",
+          imageUrl:
+            newImageUrl.trim() ||
+            pickDishImageForMess({
+              name: newMessName.trim(),
+              cuisineType: newCuisineType,
+            }),
           ownerEmail: targetOwnerEmail,
           ownerId: isSuperAdmin ? "" : (currentUser?.uid || ""),
           allowedManagerEmails: newManagerEmails ? newManagerEmails.split(",").map((s) => s.trim()).filter(Boolean) : [],

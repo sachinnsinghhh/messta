@@ -6,6 +6,7 @@ import BookingModal from "../components/bookingmodal";
 import PhonePeUpiModal from "../components/PhonePeUpiModal";
 import { calculateMembershipPricing } from "../utils/membershipPricing";
 import { getMessDirectionsUrl, hasExactMessLocation } from "../utils/mapNavigation";
+import { pickDishImageForMess, resolveMessCoverImage } from "../utils/dishImages";
 
 const DEFAULT_SPREADS = [
   {
@@ -276,8 +277,16 @@ export default function MessDetail() {
         {/* Hero Photo Banner */}
         <div className="relative h-48 sm:h-80 w-full bg-gray-100 overflow-hidden">
           <img
-            src={mess.imageUrl || "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=800"}
+            src={resolveMessCoverImage(mess)}
             alt={mess.name}
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = pickDishImageForMess({
+                id: mess._id || mess.id,
+                name: mess.name,
+                cuisineType: mess.cuisineType,
+              });
+            }}
             className="w-full h-full object-cover"
           />
           <span className="absolute top-4 left-4 bg-black/75 text-white text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-full backdrop-blur-md">

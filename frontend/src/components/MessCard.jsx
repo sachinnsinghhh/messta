@@ -1,8 +1,15 @@
 import { Link } from "react-router-dom";
+import { pickDishImageForMess, resolveMessCoverImage } from "../utils/dishImages";
 
 export default function MessCard({ mess }) {
   const messId = mess._id || mess.id;
   const isOpen = mess.isOpen !== false;
+  const coverImage = resolveMessCoverImage(mess);
+  const fallbackImage = pickDishImageForMess({
+    id: messId,
+    name: mess.name,
+    cuisineType: mess.cuisineType,
+  });
 
   // Compute walking time from distance if available (average walking speed 4.5 km/h)
   const walkingMinutes =
@@ -34,11 +41,11 @@ export default function MessCard({ mess }) {
       {/* ── PHOTO CONTAINER ── */}
       <div className="relative h-40 sm:h-48 w-full bg-gray-100 overflow-hidden">
         <img
-          src={mess.imageUrl || "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600"}
+          src={coverImage}
           alt={mess.name}
           onError={(e) => {
             e.currentTarget.onerror = null;
-            e.currentTarget.src = "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80";
+            e.currentTarget.src = fallbackImage;
           }}
           className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500 ease-out"
           loading="lazy"

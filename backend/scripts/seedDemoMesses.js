@@ -36,11 +36,24 @@ const DEMO_BANKS = [
 ];
 
 const FOOD_IMAGES = {
-  vegThali1: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=800&q=80",
-  vegThali2: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
-  specialThali: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80",
-  nonVeg1: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80",
-  eggCurry: "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=80",
+  gharghuti: "/dishes/paneer-butter-masala-thali.jpg",
+  sahyadri: "/dishes/kolhapuri-chicken-thali.jpg",
+  saraswati: "/dishes/gujarati-satvik-thali.jpg",
+  spiceJunction: "/dishes/spiced-chicken-masala-handi.jpg",
+  maitri: "/dishes/double-curry-paneer-rice-feast.jpg",
+  deccanSpice: "/dishes/butter-chicken-garlic-naan.jpg",
+  mauliKrupa: "/dishes/maharashtrian-puran-poli-thali.jpg",
+  shreeGanesh: "/dishes/masala-dosa-south-thali.jpg",
+  marathaDarbar: "/dishes/roasted-masala-chicken-mint.jpg",
+  pragati: "/dishes/homestyle-gulab-jamun-thali.jpg",
+  purnaBrahma: "/dishes/puneri-misal-pav-special.jpg",
+  kolhapuriTadka: "/dishes/egg-masala-curry-thali.jpg",
+  nisarga: "/dishes/palak-paneer-roti-meal.jpg",
+  kokaniSwad: "/dishes/kokani-fish-curry-thali.jpg",
+  bharatiVidya: "/dishes/daily-student-mess-thali.jpg",
+  aaiKitchen: "/dishes/tandoori-chicken-platter.jpg",
+  indrayani: "/dishes/kadhai-paneer-veg-thali.jpg",
+  vidyarthiBhavan: "/dishes/aloo-paratha-curd-butter.jpg",
 };
 
 const computeThaliPriceFromPlan = (plan) => {
@@ -101,7 +114,7 @@ const DEMO_MESSES = [
     lng: 73.8412,
     cuisineType: "Veg Only",
     seatingCapacity: 80,
-    imageUrl: FOOD_IMAGES.vegThali1,
+    imageUrl: FOOD_IMAGES.gharghuti,
     hasBreakfast: true,
     todayMenu: {
       lunch: "Paneer Butter Masala, 3 Phulka, Dal Tadka, Jeera Rice, Papad & Gulab Jamun",
@@ -124,7 +137,7 @@ const DEMO_MESSES = [
     lng: 73.8077,
     cuisineType: "Both Veg & Non-Veg",
     seatingCapacity: 110,
-    imageUrl: FOOD_IMAGES.nonVeg1,
+    imageUrl: FOOD_IMAGES.sahyadri,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Kolhapuri Chicken Sukka / Paneer Kadhai, 3 Bhakri or Roti, Indrayani Rice & Solkadhi",
@@ -148,7 +161,7 @@ const DEMO_MESSES = [
     lng: 73.8185,
     cuisineType: "Veg Only",
     seatingCapacity: 70,
-    imageUrl: FOOD_IMAGES.vegThali2,
+    imageUrl: FOOD_IMAGES.saraswati,
     hasBreakfast: true,
     todayMenu: {
       lunch: "Methi Malai Matar, 3 Ghee Roti, Gujarati Dal, Steamed Rice & Chaas",
@@ -171,7 +184,7 @@ const DEMO_MESSES = [
     lng: 73.9143,
     cuisineType: "Both Veg & Non-Veg",
     seatingCapacity: 120,
-    imageUrl: FOOD_IMAGES.specialThali,
+    imageUrl: FOOD_IMAGES.spiceJunction,
     hasBreakfast: true,
     todayMenu: {
       lunch: "Butter Chicken / Shahi Paneer, 3 Tandoori Roti, Dal Makhani, Pulao & Boondi Raita",
@@ -195,7 +208,7 @@ const DEMO_MESSES = [
     lng: 73.7389,
     cuisineType: "Veg Only",
     seatingCapacity: 95,
-    imageUrl: FOOD_IMAGES.vegThali1,
+    imageUrl: FOOD_IMAGES.maitri,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Rajma Masala, 3 Tawa Roti, Aloo Jeera, Steamed Rice, Green Chutney & Curd",
@@ -218,7 +231,7 @@ const DEMO_MESSES = [
     lng: 73.8552,
     cuisineType: "Both Veg & Non-Veg",
     seatingCapacity: 100,
-    imageUrl: FOOD_IMAGES.nonVeg1,
+    imageUrl: FOOD_IMAGES.deccanSpice,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Saoji Chicken / Baingan Bhartha, 3 Chapati, Indrayani Rice & Koshimbir",
@@ -242,7 +255,7 @@ const DEMO_MESSES = [
     lng: 73.8986,
     cuisineType: "Veg Only",
     seatingCapacity: 130,
-    imageUrl: FOOD_IMAGES.vegThali2,
+    imageUrl: FOOD_IMAGES.mauliKrupa,
     hasBreakfast: true,
     todayMenu: {
       lunch: "Matki Usal, Pithla-Bhakri / 3 Chapati, Masala Bhat, Dal & Koshimbir",
@@ -265,7 +278,7 @@ const DEMO_MESSES = [
     lng: 73.8915,
     cuisineType: "Veg Only",
     seatingCapacity: 90,
-    imageUrl: FOOD_IMAGES.specialThali,
+    imageUrl: FOOD_IMAGES.shreeGanesh,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Chana Masala, Aloo Capsicum, 3 Roti, Dal Varan, Rice & Sweet Ladoo",
@@ -288,7 +301,7 @@ const DEMO_MESSES = [
     lng: 73.7617,
     cuisineType: "Both Veg & Non-Veg",
     seatingCapacity: 115,
-    imageUrl: FOOD_IMAGES.nonVeg1,
+    imageUrl: FOOD_IMAGES.marathaDarbar,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Tambda-Pandhra Rassa Chicken / Paneer Tikka Masala, 3 Bhakri, Rice & Lemon",
@@ -312,7 +325,7 @@ const DEMO_MESSES = [
     lng: 73.8475,
     cuisineType: "Veg Only",
     seatingCapacity: 85,
-    imageUrl: FOOD_IMAGES.vegThali1,
+    imageUrl: FOOD_IMAGES.pragati,
     hasBreakfast: true,
     todayMenu: {
       lunch: "Kaju Curry / Aloo Matar, 3 Chapati, Masoor Dal, Jeera Rice & Pickle",
@@ -335,7 +348,7 @@ const DEMO_MESSES = [
     lng: 73.8442,
     cuisineType: "Veg Only",
     seatingCapacity: 65,
-    imageUrl: FOOD_IMAGES.vegThali2,
+    imageUrl: FOOD_IMAGES.purnaBrahma,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Amti-Bhat, Batata Bhaji, Zunka, 3 Poli, Koshimbir & Puranghat",
@@ -358,7 +371,7 @@ const DEMO_MESSES = [
     lng: 73.7654,
     cuisineType: "Both Veg & Non-Veg",
     seatingCapacity: 105,
-    imageUrl: FOOD_IMAGES.eggCurry,
+    imageUrl: FOOD_IMAGES.kolhapuriTadka,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Homestyle Chicken Curry / Veg Maratha, 3 Roti, Indrayani Rice & Papad",
@@ -382,7 +395,7 @@ const DEMO_MESSES = [
     lng: 73.7868,
     cuisineType: "Veg Only",
     seatingCapacity: 75,
-    imageUrl: FOOD_IMAGES.specialThali,
+    imageUrl: FOOD_IMAGES.nisarga,
     hasBreakfast: true,
     todayMenu: {
       lunch: "Kadhai Paneer, Jeera Aloo, 3 Multigrain Roti, Dal Tadka, Rice & Salad",
@@ -405,7 +418,7 @@ const DEMO_MESSES = [
     lng: 73.7997,
     cuisineType: "Both Veg & Non-Veg",
     seatingCapacity: 90,
-    imageUrl: FOOD_IMAGES.nonVeg1,
+    imageUrl: FOOD_IMAGES.kokaniSwad,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Malvani Chicken / Bharli Vangi, 3 Rice Bhakri or Chapati, Rice & Solkadhi",
@@ -429,7 +442,7 @@ const DEMO_MESSES = [
     lng: 73.8548,
     cuisineType: "Veg Only",
     seatingCapacity: 140,
-    imageUrl: FOOD_IMAGES.vegThali1,
+    imageUrl: FOOD_IMAGES.bharatiVidya,
     hasBreakfast: true,
     todayMenu: {
       lunch: "Chole Paneer, Jeera Rice, 3 Tawa Roti, Dal Fry, Onion-Lemon & Gulab Jamun",
@@ -452,7 +465,7 @@ const DEMO_MESSES = [
     lng: 73.8226,
     cuisineType: "Both Veg & Non-Veg",
     seatingCapacity: 95,
-    imageUrl: FOOD_IMAGES.eggCurry,
+    imageUrl: FOOD_IMAGES.aaiKitchen,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Desi Chicken Curry / Veg Kofta, 3 Chapati, Indrayani Rice & Papad",
@@ -476,7 +489,7 @@ const DEMO_MESSES = [
     lng: 73.9225,
     cuisineType: "Veg Only",
     seatingCapacity: 80,
-    imageUrl: FOOD_IMAGES.vegThali2,
+    imageUrl: FOOD_IMAGES.indrayani,
     hasBreakfast: false,
     todayMenu: {
       lunch: "Paneer Butter Masala, 3 Roti, Dal Tadka, Indrayani Rice & Salad",
@@ -499,7 +512,7 @@ const DEMO_MESSES = [
     lng: 73.8647,
     cuisineType: "Veg Only",
     seatingCapacity: 110,
-    imageUrl: FOOD_IMAGES.specialThali,
+    imageUrl: FOOD_IMAGES.vidyarthiBhavan,
     hasBreakfast: true,
     todayMenu: {
       lunch: "Veg Kolhapuri, 3 Chapati, Toor Dal Fry, Jeera Rice, Boondi & Salad",
