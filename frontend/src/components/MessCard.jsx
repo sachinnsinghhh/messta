@@ -8,7 +8,8 @@ export default function MessCard({ mess }) {
   const fallbackImage = pickDishImageForMess({
     id: messId,
     name: mess.name,
-    cuisineType: mess.cuisineType,
+    locality: mess.locality,
+    city: mess.address?.city || mess.city,
   });
 
   // Compute walking time from distance if available (average walking speed 4.5 km/h)

@@ -51,7 +51,7 @@ const FOOD_IMAGES = {
   nisarga: "/dishes/palak-paneer-roti-meal.jpg",
   kokaniSwad: "/dishes/kokani-fish-curry-thali.jpg",
   bharatiVidya: "/dishes/daily-student-mess-thali.jpg",
-  aaiKitchen: "/dishes/tandoori-chicken-platter.jpg",
+  aaiKitchen: "/dishes/north-indian-copper-handi-spread.jpg",
   indrayani: "/dishes/kadhai-paneer-veg-thali.jpg",
   vidyarthiBhavan: "/dishes/aloo-paratha-curd-butter.jpg",
 };

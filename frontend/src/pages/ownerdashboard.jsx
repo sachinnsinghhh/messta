@@ -331,7 +331,14 @@ export default function OwnerDashboard() {
           locality,
           cuisineType,
           phone,
-          imageUrl,
+          imageUrl:
+            imageUrl.trim() ||
+            pickDishImageForMess({
+              id: activeMessId,
+              name: messName.trim(),
+              locality: locality.trim(),
+              city: activeMess?.address?.city || activeMess?.city || "Pune",
+            }),
           seatingCapacity: Number(seatingCapacity),
           isOpen,
           address: {
@@ -434,7 +441,8 @@ export default function OwnerDashboard() {
             newImageUrl.trim() ||
             pickDishImageForMess({
               name: newMessName.trim(),
-              cuisineType: newCuisineType,
+              locality: newLocality.trim(),
+              city: "Pune",
             }),
           ownerEmail: targetOwnerEmail,
           ownerId: isSuperAdmin ? "" : (currentUser?.uid || ""),
@@ -1853,7 +1861,7 @@ export default function OwnerDashboard() {
                   </label>
                   <input
                     type="text"
-                    placeholder="https://..."
+                    placeholder="Leave blank for auto regional veg thali photo"
                     value={newImageUrl}
                     onChange={(e) => setNewImageUrl(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition"
@@ -2064,7 +2072,7 @@ export default function OwnerDashboard() {
                     type="text"
                     value={imageUrl}
                     onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="https://..."
+                    placeholder="Leave blank for auto regional veg thali photo"
                     className="w-full px-3 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition"
                   />
                 </div>

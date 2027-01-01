@@ -284,7 +284,8 @@ export default function MessDetail() {
               e.currentTarget.src = pickDishImageForMess({
                 id: mess._id || mess.id,
                 name: mess.name,
-                cuisineType: mess.cuisineType,
+                locality: mess.locality,
+                city: mess.address?.city || mess.city,
               });
             }}
             className="w-full h-full object-cover"

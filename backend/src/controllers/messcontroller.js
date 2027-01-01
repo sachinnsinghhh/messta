@@ -2,6 +2,7 @@ const Mess = require("../models/mess");
 const Order = require("../models/order");
 const Subscription = require("../models/Subscription");
 const { ADMIN_SECURITY_KEY, checkAdminKey } = require("../config/adminSecurity");
+const { pickDishImageForMess } = require("../utils/dishImages");
 const {
   getNowIST,
   formatDate,
@@ -438,6 +439,15 @@ exports.createMess = async (req, res) => {
         mapLink: cleanMapLink,
         isLocationPinned: Boolean(messData.address.isLocationPinned || hasCoords || cleanMapLink),
       };
+    }
+
+    const rawImage = typeof messData.imageUrl === "string" ? messData.imageUrl.trim() : "";
+    if (!rawImage || rawImage.includes("photo-1546069901-ba9599a7e63c")) {
+      messData.imageUrl = pickDishImageForMess({
+        name: messData.name,
+        locality: messData.locality,
+        city: messData.address?.city || messData.city || "Pune",
+      });
     }
 
     const mess = await Mess.create(messData);
