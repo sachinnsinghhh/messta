@@ -9,7 +9,13 @@ const Staff = require("../models/Staff");
 const QrScanAudit = require("../models/qrScanAudit");
 const { deductRecipeStockFromInventory } = require("./inventorycontroller");
 const { creditPartnerWallet } = require("./walletcontroller");
-const { evaluateCutOff, getNowIST, formatDate, getTomorrowIST } = require("../utils/bookingCutoff");
+const {
+  evaluateCutOff,
+  evaluateBookingEligibility,
+  getNowIST,
+  formatDate,
+  getTomorrowIST,
+} = require("../utils/bookingCutoff");
 const {
   signQrPayload,
   verifyQrSignature,
@@ -60,43 +66,73 @@ const isValidBookingDate = (dateString) => {
 };
 
 // Authoritative server-side thali price resolver (never trusts client-supplied price)
-const resolveAuthoritativeThaliPrice = async ({ mess, thaliId, thaliName, thaliCategory }) => {
+const resolveAuthoritativeThaliPrice = async ({
+  mess,
+  thaliId,
+  thaliName,
+  thaliCategory,
+  bookingWindow = "advance",
+}) => {
   const thali = (mess.activeThalis || []).find(
     (t) =>
       (thaliId && (t.id === thaliId || String(t._id) === String(thaliId))) ||
       (thaliName && t.name === thaliName)
   );
 
+  let advancePrice = 0;
   if (thali?.sellingPrice && Number(thali.sellingPrice) > 0) {
-    return { thali, price: Math.round(Number(thali.sellingPrice)) };
+    advancePrice = Math.round(Number(thali.sellingPrice));
+  } else {
+    const thaliCat = String(thaliCategory || thali?.category || "Veg").toLowerCase();
+    const isNonVeg = thaliCat.includes("non-veg") || thaliCat.includes("non_veg");
+    const isEgg = thaliCat.includes("egg");
+
+    const allPlans = await MessPlan.find({ messId: mess._id });
+    const eligibleTiers = (thali?.eligibleTiers || []).map((t) => String(t).toLowerCase());
+
+    const includedPlans =
+      thali?.allowMembershipRedemption !== false && allPlans.length > 0
+        ? allPlans.filter((p) => {
+            const pId = String(p._id).toLowerCase();
+            const pName = (p.planName || "").toLowerCase();
+            return eligibleTiers.includes(pId) || eligibleTiers.includes(pName);
+          })
+        : [];
+
+    if (includedPlans.length > 0) {
+      const lowestUnitCost = Math.min(
+        ...includedPlans.map((p) => Number(p.price) / (Number(p.totalTokens) || 60))
+      );
+      advancePrice = Math.round(lowestUnitCost * 1.30);
+    } else {
+      advancePrice = isNonVeg
+        ? 75
+        : isEgg
+        ? 70
+        : Number(mess.pricePerMeal) > 0
+        ? Number(mess.pricePerMeal)
+        : 65;
+    }
   }
 
-  const thaliCat = String(thaliCategory || thali?.category || "Veg").toLowerCase();
-  const isNonVeg = thaliCat.includes("non-veg") || thaliCat.includes("non_veg");
-  const isEgg = thaliCat.includes("egg");
-
-  const allPlans = await MessPlan.find({ messId: mess._id });
-  const eligibleTiers = (thali?.eligibleTiers || []).map((t) => String(t).toLowerCase());
-
-  const includedPlans =
-    thali?.allowMembershipRedemption !== false && allPlans.length > 0
-      ? allPlans.filter((p) => {
-          const pId = String(p._id).toLowerCase();
-          const pName = (p.planName || "").toLowerCase();
-          return eligibleTiers.includes(pId) || eligibleTiers.includes(pName);
-        })
-      : [];
-
-  if (includedPlans.length > 0) {
-    const lowestUnitCost = Math.min(
-      ...includedPlans.map((p) => Number(p.price) / (Number(p.totalTokens) || 60))
-    );
-    return { thali, price: Math.round(lowestUnitCost * 1.30) };
+  if (bookingWindow === "on_day") {
+    const thaliOnDay = Number(thali?.onDayPrice || 0);
+    const messDefaultOnDay = Number(mess.onDayBookingConfig?.defaultOnDayPrice || 0);
+    const finalOnDayPrice =
+      thaliOnDay > 0 ? Math.round(thaliOnDay) : messDefaultOnDay > 0 ? Math.round(messDefaultOnDay) : advancePrice;
+    return {
+      thali,
+      price: finalOnDayPrice,
+      advancePrice,
+      onDayAllowedForThali: thali ? thali.onDayEnabled !== false : true,
+    };
   }
 
   return {
     thali,
-    price: isNonVeg ? 75 : isEgg ? 70 : (Number(mess.pricePerMeal) > 0 ? Number(mess.pricePerMeal) : 65),
+    price: advancePrice,
+    advancePrice,
+    onDayAllowedForThali: thali ? thali.onDayEnabled !== false : true,
   };
 };
 
@@ -116,31 +152,44 @@ exports.createPaymentOrder = async (req, res) => {
       });
     }
 
-    // Strict Advance Slot Booking & Cut-Off Validation
-    const cutOffEval = evaluateCutOff(mealType, bookingDate, mess.advanceBookingConfig);
-    if (!cutOffEval.allowed) {
+    // Evaluate Advance vs On-Day Spot Booking Eligibility
+    const eligibility = evaluateBookingEligibility(mealType, bookingDate, mess);
+    if (!eligibility.allowed) {
       return res.status(400).json({
         success: false,
-        message: cutOffEval.reason,
-        cutOffStatus: cutOffEval,
+        message: eligibility.reason,
+        cutOffStatus: eligibility,
       });
     }
 
     const slotType = mealType === "lunch" ? "lunch" : "dinner";
+    const isOnDay = Boolean(eligibility.isOnDay);
+    const bookingWindow = isOnDay ? "on_day" : "advance";
+    const commissionRate = isOnDay ? 6 : 5;
+
     const available = mess.availableSlots?.[slotType] ?? 10;
     if (available <= 0) {
       return res.status(400).json({
         success: false,
-        message: `Sorry, ${mealType} slots are completely sold out for this mess today.`,
+        message: `Sorry, ${mealType} slots are completely sold out for this mess.`,
       });
     }
 
-    const { thali, price } = await resolveAuthoritativeThaliPrice({
+    const { thali, price, onDayAllowedForThali } = await resolveAuthoritativeThaliPrice({
       mess,
       thaliId,
       thaliName,
       thaliCategory,
+      bookingWindow,
     });
+    if (isOnDay && !onDayAllowedForThali) {
+      return res.status(400).json({
+        success: false,
+        message: "This thali is currently not enabled for on-day spot booking.",
+      });
+    }
+    const platformFeeAmount = Math.round(price * (commissionRate / 100) * 100) / 100;
+    const messNetAmount = Math.round((price - platformFeeAmount) * 100) / 100;
     const options = {
       amount: price * 100, // amount in paise
       currency: "INR",
@@ -170,6 +219,11 @@ exports.createPaymentOrder = async (req, res) => {
       mealType,
       thaliName: thali?.name || thaliName || "Standard Daily Thali",
       thaliCategory: thali?.category || thaliCategory || "Veg",
+      bookingType: "direct_payment",
+      bookingWindow,
+      commissionRate,
+      platformFeeAmount,
+      messNetAmount,
       bookingDate,
       amount: price,
       razorpayOrderId: razorpayOrder.id,
@@ -281,17 +335,24 @@ exports.verifyPayment = async (req, res) => {
       { $inc: { [slotKey]: -1 } }
     );
 
-    // Escrow ledger credit
+    // Escrow ledger credit (94/6 for On-Day, 95/5 for Advance)
     try {
-      const commAmt = Math.round(Number(updatedOrder.amount) * 0.05 * 100) / 100;
+      const isOnDay = updatedOrder.bookingWindow === "on_day" || Number(updatedOrder.commissionRate) === 6;
+      const commRatePct = isOnDay ? 6 : 5;
+      const commAmt =
+        Number(updatedOrder.platformFeeAmount) > 0
+          ? Number(updatedOrder.platformFeeAmount)
+          : Math.round(Number(updatedOrder.amount) * (commRatePct / 100) * 100) / 100;
       await creditPartnerWallet({
         messId: updatedOrder.messId,
         grossAmount: updatedOrder.amount,
         platePrice: updatedOrder.amount,
         commissionType: "per_plate",
+        commissionRate: commRatePct,
+        commissionAmount: commAmt,
         source: "per_plate_booking",
         title: `${updatedOrder.userName || "Student"} - ${updatedOrder.mealType?.toUpperCase() || "Meal"} Plate`,
-        description: `Student paid ₹${updatedOrder.amount} via Gateway. Messta commission: ₹${commAmt} (5% platform fee). Credited ₹${updatedOrder.amount - commAmt} (95%) to mess income.`,
+        description: `Student paid ₹${updatedOrder.amount} via Gateway (${isOnDay ? "On-Day" : "Advance"}). Messta commission: ₹${commAmt} (${commRatePct}% platform fee). Credited ₹${Math.round((updatedOrder.amount - commAmt) * 100) / 100} (${100 - commRatePct}%) to mess income.`,
         studentName: updatedOrder.userName || updatedOrder.userEmail || "Student",
         orderId: updatedOrder.token || `ORD_${updatedOrder._id.toString().slice(-6)}`,
         paymentMethod: "razorpay",
@@ -1813,18 +1874,42 @@ exports.smartBook = async (req, res) => {
     const tomorrowStr = formatDate(getTomorrowIST());
     const dateToBook = bookingDate || tomorrowStr;
 
-    // Strict Advance Slot Booking & Cut-Off Validation (Must be tomorrow & before cut-off deadline)
-    const cutOffEval = evaluateCutOff(mealPeriod, dateToBook, mess.advanceBookingConfig);
-    if (!cutOffEval.allowed) {
+    // Evaluate both Advance Booking (tomorrow before cut-off) and On-Day / Post-Cutoff Spot Booking
+    const eligibility = evaluateBookingEligibility(mealPeriod, dateToBook, mess);
+    if (!eligibility.allowed) {
       return res.status(400).json({
         success: false,
-        message: cutOffEval.reason,
-        cutOffStatus: cutOffEval,
+        message: eligibility.reason,
+        cutOffStatus: eligibility,
       });
     }
 
-    // Check time slot capacity for any operational window (breakfast, lunch, dinner, snacks, etc.)
     const periodKey = (mealPeriod || "lunch").toLowerCase();
+    const isOnDay = Boolean(eligibility.isOnDay);
+    const bookingWindow = isOnDay ? "on_day" : "advance";
+    const commissionRate = isOnDay ? 6 : 5;
+
+    // Enforce On-Day buffer plate limit when booking outside advance cut-off
+    if (isOnDay) {
+      const maxOnDayPlates = Number(mess.onDayBookingConfig?.maxPlatesPerMeal ?? 15);
+      if (maxOnDayPlates > 0) {
+        const onDayBooked = await Order.countDocuments({
+          messId: mess._id,
+          bookingDate: dateToBook,
+          mealType: periodKey,
+          bookingWindow: "on_day",
+          paymentStatus: "paid",
+        });
+        if (onDayBooked >= maxOnDayPlates) {
+          return res.status(400).json({
+            success: false,
+            message: `On-day plates for ${periodKey.toUpperCase()} (${dateToBook}) are sold out (${maxOnDayPlates}/${maxOnDayPlates}).`,
+          });
+        }
+      }
+    }
+
+    // Check time slot capacity for any operational window (breakfast, lunch, dinner, snacks, etc.)
     let targetSlot = null;
     if (mess.timeSlots && mess.timeSlots[periodKey]) {
       targetSlot = mess.timeSlots[periodKey].find(
@@ -1839,21 +1924,30 @@ exports.smartBook = async (req, res) => {
       });
     }
 
-    // Look for active student subscription for this mess
-    const activeSub = await Subscription.findOne({
-      userId,
-      messId,
-      status: "active",
-      remainingTokens: { $gt: 0 },
-    });
+    // Look for active student subscription for this mess (valid for advance bookings only)
+    const activeSub = !isOnDay
+      ? await Subscription.findOne({
+          userId,
+          messId,
+          status: "active",
+          remainingTokens: { $gt: 0 },
+        })
+      : null;
 
     // Authoritative Thali Lookup & Server-Side Price Resolution (never trust client price)
-    const { thali, price } = await resolveAuthoritativeThaliPrice({
+    const { thali, price, onDayAllowedForThali } = await resolveAuthoritativeThaliPrice({
       mess,
       thaliId,
       thaliName,
       thaliCategory,
+      bookingWindow,
     });
+    if (isOnDay && !onDayAllowedForThali) {
+      return res.status(400).json({
+        success: false,
+        message: "This thali is currently not enabled for on-day spot booking.",
+      });
+    }
     const category = (thali?.category || thaliCategory || "Veg").toLowerCase();
     const finalThaliName = thali?.name || thaliName || "Standard Thali";
     const slotWindow =
@@ -1941,6 +2035,8 @@ exports.smartBook = async (req, res) => {
       }
 
       const uniqueToken = generateToken();
+      const platformFeeAmount = Math.round(price * (commissionRate / 100) * 100) / 100;
+      const messNetAmount = Math.round((price - platformFeeAmount) * 100) / 100;
 
       const preliminaryOrder = new Order({
         messId: mess._id,
@@ -1953,6 +2049,10 @@ exports.smartBook = async (req, res) => {
         thaliName: finalThaliName,
         thaliCategory: thaliCategory || "Veg",
         bookingType: "direct_payment",
+        bookingWindow,
+        commissionRate,
+        platformFeeAmount,
+        messNetAmount,
         bookingDate: dateToBook,
         amount: price,
         razorpayOrderId: razorpayOrder.id,
@@ -1966,6 +2066,8 @@ exports.smartBook = async (req, res) => {
       return res.status(200).json({
         success: true,
         bookingType: "direct_payment",
+        bookingWindow,
+        commissionRate,
         mismatchReason: mismatchMsg,
         orderId: razorpayOrder.id,
         amount: price,
@@ -1979,6 +2081,8 @@ exports.smartBook = async (req, res) => {
           thaliName: finalThaliName,
           thaliPrice: price,
           bookingDate: dateToBook,
+          bookingWindow,
+          commissionRate,
         },
       });
     }

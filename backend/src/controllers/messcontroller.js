@@ -219,6 +219,31 @@ exports.getMessById = async (req, res) => {
       obj.pricePerMeal = 65;
     }
 
+    // Attach live On-Day sold counts for today (IST) so UI shows remaining buffer plates accurately
+    const todayStr = formatDate(getNowIST());
+    const todayOnDayOrders = await Order.find(
+      {
+        messId: mess._id,
+        bookingDate: todayStr,
+        bookingWindow: "on_day",
+        paymentStatus: "paid",
+      },
+      "mealType"
+    ).lean();
+
+    let onDayLunchSold = 0;
+    let onDayDinnerSold = 0;
+    todayOnDayOrders.forEach((o) => {
+      if (String(o.mealType || "").toLowerCase().includes("dinner")) onDayDinnerSold += 1;
+      else onDayLunchSold += 1;
+    });
+
+    obj.onDaySoldToday = {
+      date: todayStr,
+      lunch: onDayLunchSold,
+      dinner: onDayDinnerSold,
+    };
+
     return res.status(200).json({
       success: true,
       data: obj,
@@ -684,6 +709,8 @@ exports.publishThali = async (req, res) => {
       eligibleTiers,
       allowDirectPurchase,
       allowMembershipRedemption,
+      onDayEnabled,
+      onDayPrice,
       benchmarkPlan,
       items,
       miscellaneousCost,
@@ -708,6 +735,8 @@ exports.publishThali = async (req, res) => {
             : ["all", "veg", "combo", "lite", "non_veg"],
       allowDirectPurchase: allowDirectPurchase !== false,
       allowMembershipRedemption: allowMembershipRedemption !== false,
+      onDayEnabled: onDayEnabled === true || Number(onDayPrice) > 0,
+      onDayPrice: Math.max(0, Math.round(Number(onDayPrice) || 0)),
       benchmarkPlan: benchmarkPlan || "",
       items: items || [],
       miscellaneousCost: Number(miscellaneousCost || 0),
@@ -1139,6 +1168,98 @@ exports.updateAdvanceBookingConfig = async (req, res) => {
       success: true,
       message: "Advance booking cut-off times and ration formulas updated successfully.",
       data: mess.advanceBookingConfig,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Update a published thali's pricing / on-day availability
+// @route   PUT /api/mess/:id/thalis/:thaliId
+// @access  Owner / Admin
+exports.updateThali = async (req, res) => {
+  try {
+    const { id, thaliId } = req.params;
+    const mess = await Mess.findById(id);
+    if (!mess) {
+      return res.status(404).json({ success: false, message: "Mess not found." });
+    }
+
+    const thali = (mess.activeThalis || []).find(
+      (t) => t.id === thaliId || String(t._id) === String(thaliId)
+    );
+    if (!thali) {
+      return res.status(404).json({ success: false, message: "Thali not found." });
+    }
+
+    const { sellingPrice, onDayEnabled, onDayPrice, isActive, name } = req.body;
+    if (name !== undefined && String(name).trim()) thali.name = String(name).trim();
+    if (sellingPrice !== undefined && Number(sellingPrice) > 0) {
+      thali.sellingPrice = Math.round(Number(sellingPrice));
+    }
+    if (onDayEnabled !== undefined) thali.onDayEnabled = Boolean(onDayEnabled);
+    if (onDayPrice !== undefined) {
+      thali.onDayPrice = Math.max(0, Math.round(Number(onDayPrice) || 0));
+    }
+    if (isActive !== undefined) thali.isActive = Boolean(isActive);
+
+    mess.markModified("activeThalis");
+    await mess.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Thali settings updated successfully.",
+      data: mess.activeThalis,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Update Owner-Controlled On-Day (Outside Cut-Off) Spot Booking Config (94% Mess / 6% Messta)
+// @route   PUT /api/mess/:id/on-day-config
+// @access  Owner / Admin
+exports.updateOnDayConfig = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      enabled,
+      allowLunch,
+      allowDinner,
+      maxPlatesPerMeal,
+      lunchCloseTime,
+      dinnerCloseTime,
+      defaultOnDayPrice,
+    } = req.body;
+
+    const mess = await Mess.findById(id);
+    if (!mess) {
+      return res.status(404).json({ success: false, message: "Mess not found." });
+    }
+
+    if (!mess.onDayBookingConfig) {
+      mess.onDayBookingConfig = {};
+    }
+
+    if (enabled !== undefined) mess.onDayBookingConfig.enabled = Boolean(enabled);
+    if (allowLunch !== undefined) mess.onDayBookingConfig.allowLunch = Boolean(allowLunch);
+    if (allowDinner !== undefined) mess.onDayBookingConfig.allowDinner = Boolean(allowDinner);
+    if (maxPlatesPerMeal !== undefined) {
+      mess.onDayBookingConfig.maxPlatesPerMeal = Math.max(0, Math.round(Number(maxPlatesPerMeal) || 0));
+    }
+    if (lunchCloseTime) mess.onDayBookingConfig.lunchCloseTime = String(lunchCloseTime);
+    if (dinnerCloseTime) mess.onDayBookingConfig.dinnerCloseTime = String(dinnerCloseTime);
+    if (defaultOnDayPrice !== undefined) {
+      mess.onDayBookingConfig.defaultOnDayPrice = Math.max(0, Math.round(Number(defaultOnDayPrice) || 0));
+    }
+
+    mess.markModified("onDayBookingConfig");
+    await mess.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "On-Day booking settings saved successfully.",
+      data: mess.onDayBookingConfig,
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });

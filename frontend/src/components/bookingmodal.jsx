@@ -3,32 +3,51 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../context/useAuth";
 import DynamicQRModal from "./DynamicQRModal";
 import PhonePeUpiModal from "./PhonePeUpiModal";
+import {
+  formatISTDate,
+  getNowIST,
+  getTomorrowIST,
+  resolveThaliPrices,
+  getTomorrowAdvanceCutOffStatus,
+  getOnDayStatusForMeal,
+} from "../utils/bookingWindow";
 
 export default function BookingModal({
   mess,
   selectedMeal, // "lunch" | "dinner"
   selectedTimeSlot, // { id, timeWindow, maxCapacity, bookedCount }
-  selectedThali, // { id, name, category, sellingPrice, eligibleTiers, description }
+  selectedThali, // { id, name, category, sellingPrice, onDayPrice, onDayEnabled, eligibleTiers, description }
   onClose,
   onBookingSuccess,
 }) {
   const { currentUser } = useAuth();
 
-  const formatDateString = (dateObj) => {
-    return dateObj.toISOString().split("T")[0];
-  };
+  const todayObj = getNowIST();
+  const todayStr = formatISTDate(todayObj);
+  const formattedToday = todayObj.toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 
-  const todayStr = formatDateString(new Date());
-  const tomorrowObj = new Date();
-  tomorrowObj.setDate(tomorrowObj.getDate() + 1);
-  const tomorrowStr = formatDateString(tomorrowObj);
+  const tomorrowObj = getTomorrowIST();
+  const tomorrowStr = formatISTDate(tomorrowObj);
   const formattedTomorrow = tomorrowObj.toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
     month: "short",
   });
 
-  const targetDate = tomorrowStr; // Strictly Tomorrow-Only Advance Booking
+  const onDayStatus = getOnDayStatusForMeal(selectedMeal, mess, selectedThali);
+  const advanceCutOff = getTomorrowAdvanceCutOffStatus(selectedMeal, mess);
+
+  // Default to Today when Today On-Day is open, or Tomorrow otherwise
+  const [selectedDayMode, setSelectedDayMode] = useState(() =>
+    onDayStatus.canBookToday ? "today" : "tomorrow"
+  );
+  const targetDate = selectedDayMode === "today" ? todayStr : tomorrowStr;
+  const isOnDayMode =
+    selectedDayMode === "today" || (selectedDayMode === "tomorrow" && advanceCutOff.isCutOffPassed);
   const [activeSub, setActiveSub] = useState(null);
   const [loadingSub, setLoadingSub] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -89,9 +108,10 @@ export default function BookingModal({
     };
   }, [currentUser?.uid, mess]);
 
-  // 2. SMART DECISION ENGINE: Evaluate Token Match vs Cross-Category Out-of-Plan
+  // 2. SMART DECISION ENGINE: Evaluate Token Match vs Direct Payment (Advance 95/5 vs On-Day 94/6)
   const thaliCategory = (selectedThali?.category || "Veg").toLowerCase();
-  const thaliPrice = selectedThali?.sellingPrice || (mess.pricePerMeal && mess.pricePerMeal !== 80 ? mess.pricePerMeal : 65);
+  const { advancePrice, onDayPrice } = resolveThaliPrices(selectedThali, mess);
+  const thaliPrice = isOnDayMode ? onDayPrice : advancePrice;
   const thaliName = selectedThali?.name || "Standard Meal Thali";
   const slotWindow =
     selectedTimeSlot?.timeWindow ||
@@ -133,15 +153,15 @@ export default function BookingModal({
       : "");
 
   let isTokenMatch = false;
-  let matchBadge = "";
-  let mismatchReason = "";
 
   const allowRedemption = selectedThali?.allowMembershipRedemption !== false;
   const allowDirect = selectedThali?.allowDirectPurchase !== false;
 
-  if (!allowRedemption) {
+  if (isOnDayMode) {
+    // Monthly passes are reserved for advance headcount bookings before cut-off
     isTokenMatch = false;
-    mismatchReason = "This thali is available for direct plate purchase only and cannot be redeemed with membership tokens.";
+  } else if (!allowRedemption) {
+    isTokenMatch = false;
   } else if (activeSub && activeSub.remainingTokens > 0) {
     const subCat = (activeSub.category || "veg").toLowerCase();
     const eligibleTiers = (selectedThali?.eligibleTiers || []).map((t) => t.toLowerCase());
@@ -161,34 +181,22 @@ export default function BookingModal({
 
     if (matchesSpecificPlan) {
       isTokenMatch = true;
-      matchBadge = `${activeSub.planName} Mapped`;
     } else if (subCat.includes("combo") || eligibleTiers.includes("combo")) {
       isTokenMatch = true;
-      matchBadge = "Combo Pass: Covers All Thalis";
     } else if (
       (thaliCategory === "veg" || thaliCategory === "lite") &&
       (subCat.includes("veg") || subCat.includes("lite"))
     ) {
       isTokenMatch = true;
-      matchBadge = "Veg Pass: Covers Veg & Lite Thalis";
     } else if (thaliCategory === "non-veg" && subCat.includes("non_veg")) {
       isTokenMatch = true;
-      matchBadge = "Non-Veg Pass: Covers Non-Veg Thalis";
     } else if (eligibleTiers.includes(subCat) || eligibleTiers.includes("all")) {
       isTokenMatch = true;
-      matchBadge = "Plan Tier Mapped";
     } else {
       isTokenMatch = false;
-      mismatchReason = `Your active pass is ${activeSub.category.toUpperCase()} (${activeSub.planName}) — which is not linked to ${selectedThali?.name || "this thali"}. Direct online payment required.`;
     }
-  } else if (activeSub && activeSub.remainingTokens <= 0) {
-    isTokenMatch = false;
-    mismatchReason = "Your membership tokens are exhausted. Please renew your pass or pay directly.";
   } else {
     isTokenMatch = false;
-    mismatchReason = !allowDirect
-      ? "This thali is exclusively reserved for members with active subscription plans."
-      : "No active membership pass found for this mess. Direct online payment required.";
   }
 
   // 3. EXECUTE BOOKING (Seamless Zomato / Blinkit Flow)
@@ -359,7 +367,9 @@ export default function BookingModal({
                     Confirm Meal Reservation
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Advance booking for tomorrow&rsquo;s meal
+                    {isOnDayMode
+                      ? "On-Day spot booking at mess owner's spot rate"
+                      : "Advance booking for tomorrow's meal"}
                   </p>
                 </div>
                 <button
@@ -368,6 +378,62 @@ export default function BookingModal({
                   className="text-gray-400 hover:text-gray-600 text-lg font-bold p-1 cursor-pointer"
                 >
                   ✕
+                </button>
+              </div>
+
+              {/* Day Selector: Today (On-Day) vs Tomorrow (Advance) */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={!onDayStatus.canBookToday}
+                  onClick={() => setSelectedDayMode("today")}
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    selectedDayMode === "today"
+                      ? "bg-amber-50 border-amber-500 ring-1 ring-amber-400"
+                      : "bg-stone-50 border-stone-200 hover:border-stone-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-stone-900">⚡ Today (On-Day)</span>
+                    <span className="text-xs font-extrabold text-amber-800">₹{onDayPrice}</span>
+                  </div>
+                  <span className="text-[10px] text-stone-600 block mt-0.5">
+                    {!onDayStatus.enabled
+                      ? "Turned off by mess"
+                      : !onDayStatus.periodAllowed || !onDayStatus.thaliAllowed
+                      ? "Not enabled for this meal"
+                      : onDayStatus.pastCloseTimeToday
+                      ? `Closed at ${onDayStatus.closeTimeLabel}`
+                      : onDayStatus.isSoldOut
+                      ? "Sold out today"
+                      : onDayStatus.remainingPlates !== null
+                      ? `${onDayStatus.remainingPlates} plates left • ${formattedToday}`
+                      : `${formattedToday} • Until ${onDayStatus.closeTimeLabel}`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedDayMode("tomorrow")}
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                    selectedDayMode === "tomorrow"
+                      ? "bg-orange-50 border-orange-500 ring-1 ring-orange-400"
+                      : "bg-stone-50 border-stone-200 hover:border-stone-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-stone-900">📅 Tomorrow</span>
+                    <span className="text-xs font-extrabold text-orange-700">
+                      ₹{advanceCutOff.isCutOffPassed && onDayStatus.enabled ? onDayPrice : advancePrice}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-stone-600 block mt-0.5">
+                    {advanceCutOff.isCutOffPassed
+                      ? onDayStatus.enabled
+                        ? `Post-cutoff On-Day • ${formattedTomorrow}`
+                        : `Locked after ${advanceCutOff.deadlineLabel}`
+                      : `Advance • ${formattedTomorrow}`}
+                  </span>
                 </button>
               </div>
 
@@ -411,7 +477,7 @@ export default function BookingModal({
                       Date
                     </span>
                     <span className="font-semibold text-gray-900 text-xs block mt-0.5">
-                      Tomorrow ({formattedTomorrow})
+                      {selectedDayMode === "today" ? `Today (${formattedToday})` : `Tomorrow (${formattedTomorrow})`}
                     </span>
                   </div>
                   <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100">
@@ -441,14 +507,20 @@ export default function BookingModal({
               <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-amber-900">
-                    Advance Booking Notice
+                    {isOnDayMode ? "On-Day Spot Booking" : "Advance Booking Notice"}
                   </span>
                   <span className="text-[11px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded border border-amber-200">
-                    Closes {closingDeadlineStr}
+                    {isOnDayMode
+                      ? selectedDayMode === "today"
+                        ? `Closes Today ${onDayStatus.closeTimeLabel}`
+                        : "Post-Cutoff Spot Rate"
+                      : `Closes ${closingDeadlineStr}`}
                   </span>
                 </div>
                 <p className="text-[11px] text-amber-800 leading-relaxed">
-                  Reserve in advance so the kitchen can prepare fresh rations and guarantee your meal.
+                  {isOnDayMode
+                    ? "Priced at the mess owner's On-Day spot rate. Pass tokens apply to advance bookings before cut-off."
+                    : "Reserve in advance so the kitchen can prepare fresh rations and guarantee your meal."}
                 </p>
               </div>
 
@@ -481,7 +553,12 @@ export default function BookingModal({
               <button
                 type="button"
                 onClick={handleCheckout}
-                disabled={actionLoading || (!allowDirect && !isTokenMatch)}
+                disabled={
+                  actionLoading ||
+                  (!allowDirect && !isTokenMatch) ||
+                  (selectedDayMode === "today" && !onDayStatus.canBookToday) ||
+                  (selectedDayMode === "tomorrow" && advanceCutOff.isCutOffPassed && !onDayStatus.canBookPostCutoffTomorrow)
+                }
                 className={`w-full py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider transition shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
                   isTokenMatch
                     ? "bg-green-700 hover:bg-green-800 text-white"

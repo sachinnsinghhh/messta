@@ -102,6 +102,16 @@ export default function OwnerMeals() {
       if (activeMess.timeSlots) {
         setTimeSlots(activeMess.timeSlots);
       }
+      const odc = activeMess.onDayBookingConfig || {};
+      setOnDayConfig({
+        enabled: Boolean(odc.enabled),
+        allowLunch: odc.allowLunch !== false,
+        allowDinner: odc.allowDinner !== false,
+        maxPlatesPerMeal: Number(odc.maxPlatesPerMeal ?? 15),
+        lunchCloseTime: odc.lunchCloseTime || "14:00",
+        dinnerCloseTime: odc.dinnerCloseTime || "22:00",
+        defaultOnDayPrice: Number(odc.defaultOnDayPrice || 0),
+      });
     }, 0);
     return () => clearTimeout(timer);
   }, [activeMess]);
@@ -111,6 +121,23 @@ export default function OwnerMeals() {
   const [mealCategory, setMealCategory] = useState("Veg"); // "Veg", "Non-Veg", "Special", "Lite", "Egg"
   const [mealSlot, setMealSlot] = useState("both"); // "both", "lunch", "dinner"
   const [eligibleTiers, setEligibleTiers] = useState([]);
+  const [publishOnDayEnabled, setPublishOnDayEnabled] = useState(true);
+  const [publishOnDayPrice, setPublishOnDayPrice] = useState("");
+
+  // ── MESS OWNER ON-DAY (OUTSIDE CUT-OFF) SPOT BOOKING SETTINGS ──
+  const [onDayConfig, setOnDayConfig] = useState({
+    enabled: false,
+    allowLunch: true,
+    allowDinner: true,
+    maxPlatesPerMeal: 15,
+    lunchCloseTime: "14:00",
+    dinnerCloseTime: "22:00",
+    defaultOnDayPrice: 0,
+  });
+  const [savingOnDay, setSavingOnDay] = useState(false);
+  const [onDayOpenCard, setOnDayOpenCard] = useState(false);
+  const [editingOnDayThaliId, setEditingOnDayThaliId] = useState("");
+  const [editingOnDayPriceVal, setEditingOnDayPriceVal] = useState("");
 
   const handleCategorySelect = (catKey) => {
     setMealCategory(catKey);
@@ -502,6 +529,12 @@ export default function OwnerMeals() {
     const catInfo = CATEGORY_DEFAULTS[mealCategory] || CATEGORY_DEFAULTS["Veg"];
     const autoDesc = `Freshly cooked ${mealCategory} thali with unlimited chapatis, dal, steamed rice, seasonal sabzi, salad & pickle.`;
     const finalPrice = benchmarkDetails.formulaSellingPrice || catInfo.price;
+    const resolvedOnDayPrice =
+      Number(publishOnDayPrice) > 0
+        ? Math.round(Number(publishOnDayPrice))
+        : Number(onDayConfig.defaultOnDayPrice) > 0
+        ? Math.round(Number(onDayConfig.defaultOnDayPrice))
+        : finalPrice + 10;
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/mess/${activeMessId}/thalis`, {
@@ -517,6 +550,8 @@ export default function OwnerMeals() {
           eligibleTiers,
           allowDirectPurchase: true,
           allowMembershipRedemption: eligibleTiers.length > 0,
+          onDayEnabled: publishOnDayEnabled,
+          onDayPrice: resolvedOnDayPrice,
           benchmarkPlan: benchmarkDetails.planTitle || "Standard Plan",
           items: [],
           miscellaneousCost: 0,
@@ -526,8 +561,9 @@ export default function OwnerMeals() {
       const data = await res.json();
       if (res.ok && data.success) {
         setLocalActives(data.data);
+        setPublishOnDayPrice("");
         setFeedback({
-          text: `"${thaliName.trim()}" (₹${finalPrice}) published live! 🚀`,
+          text: `"${thaliName.trim()}" (Advance ₹${finalPrice}${publishOnDayEnabled ? ` • On-Day ₹${resolvedOnDayPrice}` : ""}) published live! 🚀`,
           type: "success",
         });
         refreshMesses();
@@ -536,6 +572,71 @@ export default function OwnerMeals() {
       }
     } catch {
       setFeedback({ text: "Network error publishing thali.", type: "error" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Save Mess-Level On-Day (Outside Cut-Off) Configuration (94% Mess / 6% Messta)
+  const handleSaveOnDayConfig = async (overrideNext) => {
+    if (!activeMessId) return;
+    const payload = overrideNext || onDayConfig;
+    try {
+      setSavingOnDay(true);
+      const res = await fetch(`${API_BASE_URL}/api/mess/${activeMessId}/on-day-config`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: Boolean(payload.enabled),
+          allowLunch: payload.allowLunch !== false,
+          allowDinner: payload.allowDinner !== false,
+          maxPlatesPerMeal: Number(payload.maxPlatesPerMeal || 0),
+          lunchCloseTime: payload.lunchCloseTime || "14:00",
+          dinnerCloseTime: payload.dinnerCloseTime || "22:00",
+          defaultOnDayPrice: Number(payload.defaultOnDayPrice || 0),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setFeedback({
+          text: payload.enabled
+            ? "On-Day spot booking enabled! Settled at 94% Mess / 6% MESSTA."
+            : "On-Day spot booking turned off.",
+          type: "success",
+        });
+        refreshMesses();
+      } else {
+        setFeedback({ text: data.message || "Could not save On-Day settings.", type: "error" });
+      }
+    } catch {
+      setFeedback({ text: "Network error saving On-Day settings.", type: "error" });
+    } finally {
+      setSavingOnDay(false);
+    }
+  };
+
+  // Update On-Day Price / Toggle on an already published thali
+  const handleUpdateLiveThaliOnDay = async (thaliId, patch) => {
+    if (!activeMessId || !thaliId) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/mess/${activeMessId}/thalis/${thaliId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setLocalActives(data.data);
+        setEditingOnDayThaliId("");
+        setEditingOnDayPriceVal("");
+        setFeedback({ text: "Thali On-Day price updated! ✓", type: "success" });
+        refreshMesses();
+      } else {
+        setFeedback({ text: data.message || "Could not update thali.", type: "error" });
+      }
+    } catch {
+      setFeedback({ text: "Network error updating thali.", type: "error" });
     } finally {
       setLoading(false);
     }
@@ -1228,6 +1329,50 @@ export default function OwnerMeals() {
               </div>
             </div>
 
+            {/* ON-DAY (OUTSIDE CUT-OFF) THALI PRICING */}
+            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-stone-900 block">
+                    On-Day Spot Price (Outside Cut-Off)
+                  </span>
+                  <span className="text-[11px] text-stone-600">
+                    94% Mess / 6% MESSTA split for same-day &amp; late bookings
+                  </span>
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-800 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={publishOnDayEnabled}
+                    onChange={(e) => setPublishOnDayEnabled(e.target.checked)}
+                    className="rounded text-orange-600 focus:ring-orange-500"
+                  />
+                  <span>Allow On-Day</span>
+                </label>
+              </div>
+
+              {publishOnDayEnabled && (
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-500">
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder={`Suggested: ₹${(benchmarkDetails.formulaSellingPrice || 65) + 10}`}
+                      value={publishOnDayPrice}
+                      onChange={(e) => setPublishOnDayPrice(e.target.value)}
+                      className="w-full pl-7 pr-3 py-2 text-xs font-bold bg-white border border-amber-300 rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                    />
+                  </div>
+                  <span className="text-[11px] text-stone-500 shrink-0">
+                    Leave blank = ₹{(benchmarkDetails.formulaSellingPrice || 65) + 10}
+                  </span>
+                </div>
+              )}
+            </div>
+
             {/* BIG 1-CLICK PUBLISH BUTTON */}
             <div className="pt-2">
               <button
@@ -1249,8 +1394,156 @@ export default function OwnerMeals() {
 
           </div>
 
-          {/* RIGHT COLUMN: LIVE PUBLISHED THALIS */}
+          {/* RIGHT COLUMN: ON-DAY CONTROLS + LIVE PUBLISHED THALIS */}
           <div className="lg:col-span-5 space-y-6">
+
+            {/* Owner On-Day (Same-Day / Outside Cut-Off) Master Controls */}
+            <div className="bg-white p-4 sm:p-5 rounded-3xl border border-stone-200 shadow-xs space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOnDayOpenCard((v) => !v)}
+                  className="flex items-center gap-2 text-left cursor-pointer min-w-0"
+                >
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-amber-500" />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-extrabold text-stone-900 truncate">
+                      On-Day Booking (After Cut-Off)
+                    </h3>
+                    <p className="text-[11px] text-stone-500">
+                      {onDayConfig.enabled
+                        ? `Active • Max ${onDayConfig.maxPlatesPerMeal} plates/meal • 94% Mess / 6% MESSTA`
+                        : "Off • Enable to sell same-day thalis at custom price"}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={savingOnDay}
+                  onClick={() => {
+                    const next = { ...onDayConfig, enabled: !onDayConfig.enabled };
+                    setOnDayConfig(next);
+                    handleSaveOnDayConfig(next);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition cursor-pointer shrink-0 border ${
+                    onDayConfig.enabled
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-stone-100 text-stone-700 border-stone-300 hover:bg-stone-200"
+                  }`}
+                >
+                  {onDayConfig.enabled ? "ON ✓" : "Turn ON"}
+                </button>
+              </div>
+
+              {(onDayOpenCard || onDayConfig.enabled) && (
+                <div className="pt-3 border-t border-stone-100 space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                        Max On-Day Plates / Meal
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="300"
+                        value={onDayConfig.maxPlatesPerMeal}
+                        onChange={(e) =>
+                          setOnDayConfig((prev) => ({
+                            ...prev,
+                            maxPlatesPerMeal: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full px-2.5 py-2 bg-stone-50 border border-stone-300 rounded-lg font-bold text-stone-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                        Fallback On-Day Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="e.g. 80"
+                        value={onDayConfig.defaultOnDayPrice || ""}
+                        onChange={(e) =>
+                          setOnDayConfig((prev) => ({
+                            ...prev,
+                            defaultOnDayPrice: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full px-2.5 py-2 bg-stone-50 border border-stone-300 rounded-lg font-bold text-stone-900"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                        Lunch On-Day Closes
+                      </label>
+                      <input
+                        type="time"
+                        value={onDayConfig.lunchCloseTime}
+                        onChange={(e) =>
+                          setOnDayConfig((prev) => ({ ...prev, lunchCloseTime: e.target.value }))
+                        }
+                        className="w-full px-2.5 py-2 bg-stone-50 border border-stone-300 rounded-lg font-mono text-stone-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                        Dinner On-Day Closes
+                      </label>
+                      <input
+                        type="time"
+                        value={onDayConfig.dinnerCloseTime}
+                        onChange={(e) =>
+                          setOnDayConfig((prev) => ({ ...prev, dinnerCloseTime: e.target.value }))
+                        }
+                        className="w-full px-2.5 py-2 bg-stone-50 border border-stone-300 rounded-lg font-mono text-stone-900"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={onDayConfig.allowLunch}
+                          onChange={(e) =>
+                            setOnDayConfig((prev) => ({ ...prev, allowLunch: e.target.checked }))
+                          }
+                          className="rounded text-orange-600"
+                        />
+                        <span>Lunch</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={onDayConfig.allowDinner}
+                          onChange={(e) =>
+                            setOnDayConfig((prev) => ({ ...prev, allowDinner: e.target.checked }))
+                          }
+                          className="rounded text-orange-600"
+                        />
+                        <span>Dinner</span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={savingOnDay}
+                      onClick={() => handleSaveOnDayConfig()}
+                      className="px-3.5 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      {savingOnDay ? "Saving..." : "Save On-Day Settings"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
             
             {/* Live Published Thalis */}
             <div className="bg-white p-6 rounded-3xl border border-gray-200/80 shadow-xs space-y-4">
@@ -1298,7 +1591,12 @@ export default function OwnerMeals() {
                       <div className="flex flex-wrap gap-1 text-[9px] font-bold">
                         {thali.allowDirectPurchase !== false && (
                           <span className="px-2 py-0.5 bg-orange-100 text-orange-800 rounded border border-orange-200">
-                            🛍️ Direct ₹{thali.sellingPrice}
+                            🛍️ Advance ₹{thali.sellingPrice}
+                          </span>
+                        )}
+                        {thali.onDayEnabled !== false && onDayConfig.enabled && (
+                          <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded border border-amber-300">
+                            ⚡ On-Day ₹{Number(thali.onDayPrice) > 0 ? thali.onDayPrice : (onDayConfig.defaultOnDayPrice || thali.sellingPrice)} (94/6)
                           </span>
                         )}
                         {thali.allowMembershipRedemption !== false && (
@@ -1320,7 +1618,54 @@ export default function OwnerMeals() {
                         )}
                       </div>
 
-                      <div className="flex justify-end pt-1 border-t border-orange-100">
+                      {editingOnDayThaliId === (thali.id || thali._id) && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="number"
+                            min="1"
+                            placeholder="On-Day ₹"
+                            value={editingOnDayPriceVal}
+                            onChange={(e) => setEditingOnDayPriceVal(e.target.value)}
+                            className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateLiveThaliOnDay(thali.id || thali._id, {
+                                onDayEnabled: true,
+                                onDayPrice: Number(editingOnDayPriceVal) || thali.sellingPrice,
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold cursor-pointer"
+                          >
+                            Save ₹
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingOnDayThaliId("");
+                              setEditingOnDayPriceVal("");
+                            }}
+                            className="px-2 py-1.5 text-[10px] text-gray-500 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between pt-1 border-t border-orange-100">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingOnDayThaliId(thali.id || thali._id);
+                            setEditingOnDayPriceVal(
+                              String(Number(thali.onDayPrice) > 0 ? thali.onDayPrice : Number(thali.sellingPrice || 65) + 10)
+                            );
+                          }}
+                          className="text-[10px] font-bold text-amber-700 hover:text-amber-800 transition cursor-pointer"
+                        >
+                          Edit On-Day ₹
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteThali(thali.id || thali._id)}

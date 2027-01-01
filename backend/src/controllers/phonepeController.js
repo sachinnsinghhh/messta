@@ -12,6 +12,11 @@ const {
   calculateMembershipPricing,
   deriveMembershipFromTotal,
 } = require("../utils/membershipPricing");
+const {
+  evaluateBookingEligibility,
+  formatDate,
+  getTomorrowIST,
+} = require("../utils/bookingCutoff");
 
 // Helper to generate a 4-character pickup token (e.g., MESSTA-7A8B)
 const generateToken = () => {
@@ -85,17 +90,25 @@ const finalizePaymentSuccess = async ({ merchantTransactionId, paymentId, utrNum
       { $inc: { [slotKey]: -1 } }
     ).catch(() => {});
 
-    // Escrow ledger automatic split (95% to Mess Owner, 5% to Messta Platform)
+    // Escrow ledger automatic split (95% Mess / 5% Messta for Advance, 94% Mess / 6% Messta for On-Day)
     try {
-      const commAmt = Math.round(Number(updatedOrder.amount) * 0.05 * 100) / 100;
+      const isOnDay = updatedOrder.bookingWindow === "on_day" || Number(updatedOrder.commissionRate) === 6;
+      const commRatePct = isOnDay ? 6 : 5;
+      const commAmt =
+        Number(updatedOrder.platformFeeAmount) > 0
+          ? Number(updatedOrder.platformFeeAmount)
+          : Math.round(Number(updatedOrder.amount) * (commRatePct / 100) * 100) / 100;
+      const messNetAmt = Math.round((Number(updatedOrder.amount) - commAmt) * 100) / 100;
       await creditPartnerWallet({
         messId: updatedOrder.messId,
         grossAmount: updatedOrder.amount,
         platePrice: updatedOrder.amount,
         commissionType: "per_plate",
+        commissionRate: commRatePct,
+        commissionAmount: commAmt,
         source: "per_plate_booking",
         title: `${updatedOrder.userName || "Student"} - ${updatedOrder.mealType?.toUpperCase() || "Meal"} Plate`,
-        description: `Student paid ₹${updatedOrder.amount} via PhonePe UPI. Messta commission: ₹${commAmt} (5% platform fee). Credited ₹${updatedOrder.amount - commAmt} (95%) to mess partner wallet.`,
+        description: `Student paid ₹${updatedOrder.amount} via PhonePe UPI (${isOnDay ? "On-Day" : "Advance"}). Messta commission: ₹${commAmt} (${commRatePct}% platform fee). Credited ₹${messNetAmt} (${100 - commRatePct}%) to mess partner wallet.`,
         studentName: updatedOrder.userName || updatedOrder.userEmail || "Student",
         orderId: updatedOrder.token || `ORD_${updatedOrder._id.toString().slice(-6)}`,
         paymentMethod: "phonepe_upi",
@@ -230,14 +243,56 @@ exports.initiatePayment = async (req, res) => {
     let payableAmount = 0;
 
     if (bookingType === "per_plate") {
+      const effectiveDate = bookingDate || formatDate(getTomorrowIST());
+      const effectiveMeal = (mealType || "lunch").toLowerCase();
+      const eligibility = evaluateBookingEligibility(effectiveMeal, effectiveDate, mess);
+      if (!eligibility.allowed) {
+        return res.status(400).json({
+          success: false,
+          message: eligibility.reason,
+        });
+      }
+
+      const isOnDay = Boolean(eligibility.isOnDay);
+      const bookingWindow = isOnDay ? "on_day" : "advance";
+      const commissionRate = isOnDay ? 6 : 5;
+
+      if (isOnDay) {
+        const maxOnDayPlates = Number(mess.onDayBookingConfig?.maxPlatesPerMeal ?? 15);
+        if (maxOnDayPlates > 0) {
+          const onDayBooked = await Order.countDocuments({
+            messId: mess._id,
+            bookingDate: effectiveDate,
+            mealType: effectiveMeal,
+            bookingWindow: "on_day",
+            paymentStatus: "paid",
+          });
+          if (onDayBooked >= maxOnDayPlates) {
+            return res.status(400).json({
+              success: false,
+              message: `On-day plates for ${effectiveMeal.toUpperCase()} (${effectiveDate}) are sold out (${maxOnDayPlates}/${maxOnDayPlates}).`,
+            });
+          }
+        }
+      }
+
       // Authoritative Server-Side Price Lookup (never trust client amount)
       const resolved = await resolveAuthoritativeThaliPrice({
         mess,
         thaliId,
         thaliName,
         thaliCategory,
+        bookingWindow,
       });
+      if (isOnDay && !resolved.onDayAllowedForThali) {
+        return res.status(400).json({
+          success: false,
+          message: "This thali is currently not enabled for on-day spot booking.",
+        });
+      }
       payableAmount = resolved.price;
+      const platformFeeAmount = Math.round(payableAmount * (commissionRate / 100) * 100) / 100;
+      const messNetAmount = Math.round((payableAmount - platformFeeAmount) * 100) / 100;
       pickupToken = generateToken();
 
       const order = new Order({
@@ -247,11 +302,16 @@ exports.initiatePayment = async (req, res) => {
         userEmail: userEmail || "student@messta.in",
         userPhone: userPhone || "",
         userName: userName || (userEmail ? userEmail.split("@")[0] : "Student Diner"),
-        mealType: mealType || "lunch",
+        mealType: effectiveMeal,
         timeSlot: timeSlot || "",
         thaliName: resolved.thali?.name || thaliName || "Standard Daily Thali",
         thaliCategory: resolved.thali?.category || thaliCategory || "Veg",
-        bookingDate: bookingDate || new Date().toISOString().split("T")[0],
+        bookingType: "direct_payment",
+        bookingWindow,
+        commissionRate,
+        platformFeeAmount,
+        messNetAmount,
+        bookingDate: effectiveDate,
         amount: payableAmount,
         razorpayOrderId: merchantTransactionId, // Stored as gateway txn id
         token: pickupToken,

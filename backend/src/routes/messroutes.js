@@ -10,6 +10,7 @@ const {
   grantMessAccess,
   updateTimeSlots,
   publishThali,
+  updateThali,
   deleteThali,
   addMealSpread,
   deleteMealSpread,
@@ -18,6 +19,7 @@ const {
   getVerificationQueue,
   getAdvanceHeadcount,
   updateAdvanceBookingConfig,
+  updateOnDayConfig,
 } = require("../controllers/messcontroller");
 
 // Admin Verification Queue (Must precede :id)
@@ -34,9 +36,10 @@ router.put("/:id/grant-access", grantMessAccess);
 
 router.route("/:id").get(getMessById).put(updateMess).delete(deleteMess);
 
-// Advance Slot Booking Cut-Off Engine & Kitchen Headcount Report
+// Advance Slot Booking Cut-Off Engine & On-Day Config
 router.get("/:id/advance-headcount", getAdvanceHeadcount);
 router.put("/:id/advance-config", updateAdvanceBookingConfig);
+router.put("/:id/on-day-config", updateOnDayConfig);
 
 // Verification submission & review
 router.post("/:id/verification", submitVerification);
@@ -51,6 +54,7 @@ router.delete("/:id/spreads/:spreadId", deleteMealSpread);
 
 // Thali publishing & membership tier mapping (Step B & C)
 router.post("/:id/thalis", publishThali);
+router.put("/:id/thalis/:thaliId", updateThali);
 router.delete("/:id/thalis/:thaliId", deleteThali);
 
 module.exports = router;

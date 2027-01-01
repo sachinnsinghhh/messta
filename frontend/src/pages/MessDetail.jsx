@@ -7,6 +7,7 @@ import PhonePeUpiModal from "../components/PhonePeUpiModal";
 import { calculateMembershipPricing } from "../utils/membershipPricing";
 import { getMessDirectionsUrl, hasExactMessLocation } from "../utils/mapNavigation";
 import { pickDishImageForMess, resolveMessCoverImage } from "../utils/dishImages";
+import { getOnDayStatusForMeal, resolveThaliPrices } from "../utils/bookingWindow";
 
 const DEFAULT_SPREADS = [
   {
@@ -431,6 +432,18 @@ export default function MessDetail() {
                 </span>
               </div>
             </div>
+
+            {mess?.onDayBookingConfig?.enabled && (
+              <div className="p-2.5 sm:p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 flex-wrap text-xs">
+                <span className="font-semibold text-amber-950">
+                  ⚡ On-Day Booking Open Today (Outside Cut-Off)
+                </span>
+                <span className="text-[11px] font-bold text-amber-800">
+                  Lunch until {formatTime12h(mess.onDayBookingConfig.lunchCloseTime || "14:00")} • Dinner until{" "}
+                  {formatTime12h(mess.onDayBookingConfig.dinnerCloseTime || "22:00")}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* ── CHOOSE MEAL SESSION (LUNCH / DINNER) ── */}
@@ -593,7 +606,19 @@ export default function MessDetail() {
                               </span>
                               <h4 className="font-bold text-base text-gray-900 mt-1">{thali.name}</h4>
                             </div>
-                            <span className="text-lg font-bold text-orange-600 shrink-0">₹{thali.sellingPrice}</span>
+                            <div className="text-right shrink-0">
+                              <span className="text-lg font-bold text-orange-600 block">₹{thali.sellingPrice}</span>
+                              {(() => {
+                                const od = getOnDayStatusForMeal(selectedMeal, mess, thali);
+                                const { onDayPrice } = resolveThaliPrices(thali, mess);
+                                if (!od.enabled || !od.thaliAllowed || !od.periodAllowed) return null;
+                                return (
+                                  <span className="text-[10px] font-bold text-amber-700 block">
+                                    On-Day ₹{onDayPrice}
+                                  </span>
+                                );
+                              })()}
+                            </div>
                           </div>
 
                           <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">

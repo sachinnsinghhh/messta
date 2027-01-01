@@ -202,11 +202,148 @@ function calculateRationSheet(headcountTotal, vegCount = 0, nonVegCount = 0, con
   };
 }
 
+/**
+ * Evaluates booking eligibility supporting both:
+ * 1) Advance Booking (tomorrow before cut-off) -> 95% Mess / 5% Messta
+ * 2) On-Day / Post-Cut-Off Spot Booking (today before shift closes, or post-cutoff tomorrow if owner enabled) -> 94% Mess / 6% Messta
+ */
+function evaluateBookingEligibility(mealPeriod, targetDate, mess = {}) {
+  const nowIST = getNowIST();
+  const todayStr = formatDate(nowIST);
+  const tomorrowStr = formatDate(getTomorrowIST());
+
+  const bookingDate = targetDate || tomorrowStr;
+  const period = (mealPeriod || "lunch").toLowerCase();
+  const advConfig = mess?.advanceBookingConfig || {};
+  const onDayConfig = mess?.onDayBookingConfig || {};
+
+  // Reject past dates or dates beyond tomorrow
+  if (bookingDate !== todayStr && bookingDate !== tomorrowStr) {
+    return {
+      allowed: false,
+      bookingWindow: "advance",
+      commissionRate: 5,
+      reason: "Bookings are accepted only for today (if On-Day is open) or tomorrow.",
+      todayStr,
+      tomorrowStr,
+      bookingDate,
+    };
+  }
+
+  // Case A: Standard Advance Cut-Off Check for Tomorrow
+  if (bookingDate === tomorrowStr) {
+    const advEval = evaluateCutOff(period, bookingDate, advConfig);
+    if (advEval.allowed) {
+      return {
+        ...advEval,
+        allowed: true,
+        bookingWindow: "advance",
+        commissionRate: 5,
+        isOnDay: false,
+      };
+    }
+
+    // Past advance cut-off for tomorrow: allow only if owner enabled post-cutoff / on-day booking
+    if (!onDayConfig.enabled) {
+      return {
+        ...advEval,
+        allowed: false,
+        bookingWindow: "advance",
+        commissionRate: 5,
+        isOnDay: false,
+      };
+    }
+  }
+
+  // Case B: On-Day (Today) or Post-Cutoff Booking -> Requires owner opt-in
+  if (!onDayConfig.enabled) {
+    return {
+      allowed: false,
+      isSameDayBlocked: bookingDate === todayStr,
+      isLocked: true,
+      bookingWindow: "on_day",
+      commissionRate: 6,
+      isOnDay: true,
+      reason:
+        "Same-day thali booking is currently turned off by this mess. Reserve tomorrow's meal before cut-off.",
+      deadlineStr: "Closed for Today",
+      minutesRemaining: 0,
+      todayStr,
+      tomorrowStr,
+      bookingDate,
+    };
+  }
+
+  const isDinner = period.includes("dinner");
+  const periodAllowed = isDinner ? onDayConfig.allowDinner !== false : onDayConfig.allowLunch !== false;
+  if (!periodAllowed) {
+    return {
+      allowed: false,
+      isLocked: true,
+      bookingWindow: "on_day",
+      commissionRate: 6,
+      isOnDay: true,
+      reason: `On-day booking is disabled for ${isDinner ? "Dinner" : "Lunch"} at this mess.`,
+      todayStr,
+      tomorrowStr,
+      bookingDate,
+    };
+  }
+
+  // For today's date, ensure current IST time is before the mess's same-day service closing time
+  const closeHHMM = isDinner ? onDayConfig.dinnerCloseTime || "22:00" : onDayConfig.lunchCloseTime || "14:00";
+  const [closeH, closeM] = closeHHMM.split(":").map((n) => parseInt(n, 10));
+  const closeDateIST = new Date(nowIST);
+  closeDateIST.setHours(Number.isFinite(closeH) ? closeH : 14, Number.isFinite(closeM) ? closeM : 0, 0, 0);
+
+  if (bookingDate === todayStr && nowIST.getTime() >= closeDateIST.getTime()) {
+    const h12 = (Number.isFinite(closeH) ? closeH : 14) % 12 || 12;
+    const ampm = (Number.isFinite(closeH) ? closeH : 14) >= 12 ? "PM" : "AM";
+    const mPad = String(Number.isFinite(closeM) ? closeM : 0).padStart(2, "0");
+    return {
+      allowed: false,
+      isLocked: true,
+      isSameDayBlocked: true,
+      bookingWindow: "on_day",
+      commissionRate: 6,
+      isOnDay: true,
+      reason: `On-day booking for today's ${isDinner ? "Dinner" : "Lunch"} closed at ${h12}:${mPad} ${ampm}. You can reserve tomorrow's meal instead.`,
+      deadlineStr: `Closed at ${h12}:${mPad} ${ampm}`,
+      minutesRemaining: 0,
+      todayStr,
+      tomorrowStr,
+      bookingDate,
+    };
+  }
+
+  const minutesRemaining =
+    bookingDate === todayStr
+      ? Math.max(0, Math.floor((closeDateIST.getTime() - nowIST.getTime()) / 60000))
+      : 0;
+
+  return {
+    allowed: true,
+    isLocked: false,
+    isSameDayBlocked: false,
+    bookingWindow: "on_day",
+    commissionRate: 6,
+    isOnDay: true,
+    maxPlatesPerMeal: Number(onDayConfig.maxPlatesPerMeal ?? 15),
+    closeTimeHHMM: closeHHMM,
+    minutesRemaining,
+    reason: "Open for On-Day booking",
+    todayStr,
+    tomorrowStr,
+    bookingDate,
+  };
+}
+
 module.exports = {
   getNowIST,
   formatDate,
   getTomorrowIST,
   getFormattedDateLabel,
   evaluateCutOff,
+  evaluateBookingEligibility,
   calculateRationSheet,
 };

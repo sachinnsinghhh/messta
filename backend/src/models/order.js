@@ -52,6 +52,24 @@ const orderSchema = new mongoose.Schema(
       default: "direct_payment",
       index: true,
     },
+    bookingWindow: {
+      type: String,
+      enum: ["advance", "on_day"],
+      default: "advance",
+      index: true,
+    },
+    commissionRate: {
+      type: Number,
+      default: 5,
+    },
+    platformFeeAmount: {
+      type: Number,
+      default: 0,
+    },
+    messNetAmount: {
+      type: Number,
+      default: 0,
+    },
     bookingDate: {
       type: String,
       required: [true, "Booking date is required"],

@@ -74,6 +74,17 @@ const messSchema = new mongoose.Schema(
       },
     },
 
+    // Owner-Controlled On-Day (Same-Day / Outside Cut-Off) Spot Booking Config (94% Mess / 6% Messta)
+    onDayBookingConfig: {
+      enabled: { type: Boolean, default: false },
+      allowLunch: { type: Boolean, default: true },
+      allowDinner: { type: Boolean, default: true },
+      maxPlatesPerMeal: { type: Number, default: 15, min: 0 },
+      lunchCloseTime: { type: String, default: "14:00" },
+      dinnerCloseTime: { type: String, default: "22:00" },
+      defaultOnDayPrice: { type: Number, default: 0, min: 0 },
+    },
+
     // Step A: Dynamic Meal Spreads & Time-Slot Configuration with Capacity Limits
     mealSpreads: [
       {
@@ -115,6 +126,8 @@ const messSchema = new mongoose.Schema(
         eligibleTiers: [{ type: String }],
         allowDirectPurchase: { type: Boolean, default: true },
         allowMembershipRedemption: { type: Boolean, default: true },
+        onDayEnabled: { type: Boolean, default: false },
+        onDayPrice: { type: Number, default: 0, min: 0 },
         benchmarkPlan: { type: String, default: "" },
         items: [{ name: String, quantity: Number, unit: String, pricePerUnit: Number }],
         miscellaneousCost: { type: Number, default: 0 },

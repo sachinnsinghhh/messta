@@ -108,6 +108,8 @@ exports.getFinanceSummary = async (req, res) => {
     const todayThaliOrders = [];
 
     let thaliPlatesSold = 0;
+    let advancePlatesSold = 0;
+    let onDayPlatesSold = 0;
     let thaliGrossReceived = 0;
     let thaliPlatformFee = 0;
     let thaliNetEarned = 0;
@@ -120,8 +122,16 @@ exports.getFinanceSummary = async (req, res) => {
       if (ord.bookingType === "membership_token") return; // Token passes are tracked under passes
 
       const grossAmount = Number(ord.amount) || 0;
-      const fee = Math.round(grossAmount * 0.05 * 100) / 100; // Messta 5% Platform Fee
-      const net = Math.round((grossAmount - fee) * 100) / 100; // 95% Mess Net Take-Home
+      const isOnDay = ord.bookingWindow === "on_day" || Number(ord.commissionRate) === 6;
+      const commRate = isOnDay ? 0.06 : 0.05; // 6% for On-Day, 5% for Advance
+      const fee =
+        Number(ord.platformFeeAmount) > 0
+          ? Number(ord.platformFeeAmount)
+          : Math.round(grossAmount * commRate * 100) / 100;
+      const net =
+        Number(ord.messNetAmount) > 0
+          ? Number(ord.messNetAmount)
+          : Math.round((grossAmount - fee) * 100) / 100;
 
       const orderDateStr = ord.bookingDate || (ord.createdAt ? new Date(ord.createdAt).toISOString().split("T")[0] : "");
       const orderCreatedAt = ord.createdAt ? new Date(ord.createdAt) : new Date(orderDateStr);
@@ -135,6 +145,8 @@ exports.getFinanceSummary = async (req, res) => {
         timeSlot: ord.timeSlot || "",
         thaliName: ord.thaliName || "Standard Daily Thali",
         thaliCategory: ord.thaliCategory || "Veg",
+        bookingWindow: isOnDay ? "on_day" : "advance",
+        commissionRate: isOnDay ? 6 : 5,
         customerName: ord.userName || "Student Diner",
         customerEmail: ord.userEmail || "",
         sellingPrice: grossAmount,
@@ -154,6 +166,8 @@ exports.getFinanceSummary = async (req, res) => {
       if (isWithinPeriod) {
         periodThaliOrders.push(item);
         thaliPlatesSold += 1;
+        if (isOnDay) onDayPlatesSold += 1;
+        else advancePlatesSold += 1;
         thaliGrossReceived += grossAmount;
         thaliPlatformFee += fee;
         thaliNetEarned += net;
@@ -303,6 +317,8 @@ exports.getFinanceSummary = async (req, res) => {
         totalNetEarned,
         thaliSales: {
           platesSold: thaliPlatesSold,
+          advancePlatesSold,
+          onDayPlatesSold,
           grossReceived: Math.round(thaliGrossReceived * 100) / 100,
           platformFee: Math.round(thaliPlatformFee * 100) / 100,
           netEarned: Math.round(thaliNetEarned * 100) / 100,
@@ -850,12 +866,27 @@ exports.getMasterAdminOverview = async (req, res) => {
       const messSubs = subsByMess.get(messIdStr) || [];
       const messPayouts = payoutsByMess.get(messIdStr) || [];
 
-      // 1. Daily Thali Sales (Single plates)
+      // 1. Daily Thali Sales (Single plates: 95%/5% for Advance, 94%/6% for On-Day)
       const directThaliOrders = messOrders.filter((o) => o.bookingType !== "membership_token");
       const thalisSold = directThaliOrders.length;
-      const thaliGross = directThaliOrders.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
-      const thaliCommission = Math.round(thaliGross * 0.05 * 100) / 100; // 5% Messta platform fee
-      const thaliOwnerPayout = Math.round((thaliGross - thaliCommission) * 100) / 100; // 95% net to mess
+      let thaliGross = 0;
+      let thaliCommission = 0;
+      let thaliOwnerPayout = 0;
+      directThaliOrders.forEach((o) => {
+        const g = Number(o.amount) || 0;
+        const isOnDay = o.bookingWindow === "on_day" || Number(o.commissionRate) === 6;
+        const comm =
+          Number(o.platformFeeAmount) > 0
+            ? Number(o.platformFeeAmount)
+            : Math.round(g * (isOnDay ? 0.06 : 0.05) * 100) / 100;
+        const net = Number(o.messNetAmount) > 0 ? Number(o.messNetAmount) : Math.round((g - comm) * 100) / 100;
+        thaliGross += g;
+        thaliCommission += comm;
+        thaliOwnerPayout += net;
+      });
+      thaliGross = Math.round(thaliGross * 100) / 100;
+      thaliCommission = Math.round(thaliCommission * 100) / 100;
+      thaliOwnerPayout = Math.round(thaliOwnerPayout * 100) / 100;
 
       // 2. Membership Pass Sales
       const passesSold = messSubs.length;

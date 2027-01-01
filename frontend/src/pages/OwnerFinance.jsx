@@ -215,7 +215,11 @@ export default function OwnerFinance() {
           </div>
           <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between text-[11px] text-stone-400 font-medium">
             <span>Gross: ₹{Number(summary?.thaliSales?.grossReceived || 0).toLocaleString("en-IN")}</span>
-            <span>95% net payout (5% Messta fee)</span>
+            <span>
+              {summary?.thaliSales?.onDayPlatesSold > 0
+                ? `95% adv (${summary?.thaliSales?.advancePlatesSold || 0}) • 94% on-day (${summary?.thaliSales?.onDayPlatesSold || 0})`
+                : "95% advance • 94% on-day payout"}
+            </span>
           </div>
         </div>
 

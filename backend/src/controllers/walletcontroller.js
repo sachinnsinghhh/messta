@@ -122,6 +122,7 @@ exports.creditPartnerWallet = async ({
   messId,
   grossAmount,
   commissionType = "per_plate", // "per_plate" | "membership"
+  commissionRate = null, // 5 for advance per-plate, 6 for on-day per-plate
   source = "per_plate_booking",
   tokens = null,
   platePrice = null,
@@ -156,12 +157,16 @@ exports.creditPartnerWallet = async ({
         description = `Student bought Zero-Waste Membership Pass (${tokenCount} tokens) for ₹${gross}. Messta platform fee (11.5% rounded up): ₹${commission}. Mess owner income: ₹${gross - commission} (100% of mess rate).`;
       }
     } else {
-      // Advance Per-Plate Rule: Messta Platform Commission = 5% (Plate Price × 0.05)
-      // Mess Owner Net Payout = 95% (Plate Price × 0.95)
+      // Advance Per-Plate Rule: 5% Messta / 95% Mess
+      // On-Day / Outside Cut-Off Rule: 6% Messta / 94% Mess
       const effectivePlatePrice = platePrice && Number(platePrice) > 0 ? Number(platePrice) : gross;
-      commission = Math.round(effectivePlatePrice * 0.05 * 100) / 100;
+      const pct = Number(commissionRate) === 6 ? 6 : 5;
+      commission =
+        commissionAmount !== null && commissionAmount !== undefined && Number(commissionAmount) >= 0
+          ? Math.round(Number(commissionAmount) * 100) / 100
+          : Math.round(effectivePlatePrice * (pct / 100) * 100) / 100;
       if (!description) {
-        description = `Student paid ₹${gross} for advance meal plate. Messta fee: ₹${commission} (5% platform fee). Credited ₹${gross - commission} (95%) to mess income.`;
+        description = `Student paid ₹${gross} (${pct === 6 ? "On-Day" : "Advance"} meal plate). Messta fee: ₹${commission} (${pct}% platform fee). Credited ₹${Math.round((gross - commission) * 100) / 100} (${100 - pct}%) to mess income.`;
       }
     }
 
