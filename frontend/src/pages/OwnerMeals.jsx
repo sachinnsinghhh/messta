@@ -1329,17 +1329,12 @@ export default function OwnerMeals() {
               </div>
             </div>
 
-            {/* ON-DAY (OUTSIDE CUT-OFF) THALI PRICING */}
+            {/* ON-DAY THALI PRICING */}
             <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-stone-900 block">
-                    On-Day Spot Price (Outside Cut-Off)
-                  </span>
-                  <span className="text-[11px] text-stone-600">
-                    94% Mess / 6% MESSTA split for same-day &amp; late bookings
-                  </span>
-                </div>
+                <span className="text-xs font-bold text-stone-900">
+                  On-Day Spot Price
+                </span>
                 <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-800 cursor-pointer shrink-0">
                   <input
                     type="checkbox"
@@ -1352,23 +1347,18 @@ export default function OwnerMeals() {
               </div>
 
               {publishOnDayEnabled && (
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-500">
-                      ₹
-                    </span>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder={`Suggested: ₹${(benchmarkDetails.formulaSellingPrice || 65) + 10}`}
-                      value={publishOnDayPrice}
-                      onChange={(e) => setPublishOnDayPrice(e.target.value)}
-                      className="w-full pl-7 pr-3 py-2 text-xs font-bold bg-white border border-amber-300 rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                    />
-                  </div>
-                  <span className="text-[11px] text-stone-500 shrink-0">
-                    Leave blank = ₹{(benchmarkDetails.formulaSellingPrice || 65) + 10}
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-500">
+                    ₹
                   </span>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Enter on-day price"
+                    value={publishOnDayPrice}
+                    onChange={(e) => setPublishOnDayPrice(e.target.value)}
+                    className="w-full pl-7 pr-3 py-2 text-xs font-bold bg-white border border-amber-300 rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                  />
                 </div>
               )}
             </div>
