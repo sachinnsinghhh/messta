@@ -5,6 +5,20 @@ import { Html5Qrcode } from "html5-qrcode";
 import { useAuth } from "../context/useAuth";
 import { useActiveMess } from "../context/useActiveMess";
 import { getStoredAdminKey } from "../config/adminSecurity";
+import MessLocationPicker from "../components/MessLocationPicker";
+import {
+  DEFAULT_PUNE_LAT,
+  DEFAULT_PUNE_LNG,
+  hasExactCoordinates,
+} from "../utils/mapNavigation";
+
+const createEmptyMessAddress = () => ({
+  street: "",
+  mapLink: "",
+  latitude: DEFAULT_PUNE_LAT,
+  longitude: DEFAULT_PUNE_LNG,
+  isLocationPinned: false,
+});
 
 export default function OwnerDashboard() {
   const { currentUser, activeRole } = useAuth();
@@ -39,6 +53,7 @@ export default function OwnerDashboard() {
   const [imageUrl, setImageUrl] = useState("");
   const [seatingCapacity, setSeatingCapacity] = useState(40);
   const [isOpen, setIsOpen] = useState(true);
+  const [messAddress, setMessAddress] = useState(createEmptyMessAddress);
 
   // Edit Mess Modal State
   const [showEditModal, setShowEditModal] = useState(false);
@@ -54,6 +69,7 @@ export default function OwnerDashboard() {
   const [newIsOpen, setNewIsOpen] = useState(true);
   const [newOwnerEmail, setNewOwnerEmail] = useState("");
   const [newManagerEmails, setNewManagerEmails] = useState("");
+  const [newMessAddress, setNewMessAddress] = useState(createEmptyMessAddress);
 
   // SuperAdmin Mess Permission Editor States
   const [permOwnerEmail, setPermOwnerEmail] = useState("");
@@ -138,6 +154,14 @@ export default function OwnerDashboard() {
       setImageUrl(activeMess.imageUrl || "");
       setSeatingCapacity(activeMess.seatingCapacity ?? 40);
       setIsOpen(activeMess.isOpen ?? true);
+      setMessAddress({
+        street: activeMess.address?.street || "",
+        mapLink: activeMess.address?.mapLink || "",
+        latitude: activeMess.address?.latitude ?? DEFAULT_PUNE_LAT,
+        longitude: activeMess.address?.longitude ?? DEFAULT_PUNE_LNG,
+        isLocationPinned:
+          hasExactCoordinates(activeMess.address) || Boolean(activeMess.address?.mapLink),
+      });
 
       // Sync verification states
       setVerifyStreet(activeMess.address?.street || activeMess.locality || "");
@@ -272,6 +296,14 @@ export default function OwnerDashboard() {
       setImageUrl(target.imageUrl || "");
       setSeatingCapacity(target.seatingCapacity ?? 40);
       setIsOpen(target.isOpen ?? true);
+      setMessAddress({
+        street: target.address?.street || "",
+        mapLink: target.address?.mapLink || "",
+        latitude: target.address?.latitude ?? DEFAULT_PUNE_LAT,
+        longitude: target.address?.longitude ?? DEFAULT_PUNE_LNG,
+        isLocationPinned:
+          hasExactCoordinates(target.address) || Boolean(target.address?.mapLink),
+      });
       setPermOwnerEmail(target.ownerEmail || "");
       setPermManagerEmails(
         Array.isArray(target.allowedManagerEmails)
@@ -301,6 +333,13 @@ export default function OwnerDashboard() {
           imageUrl,
           seatingCapacity: Number(seatingCapacity),
           isOpen,
+          address: {
+            street: messAddress.street || "",
+            mapLink: messAddress.mapLink || "",
+            latitude: Number(messAddress.latitude) || DEFAULT_PUNE_LAT,
+            longitude: Number(messAddress.longitude) || DEFAULT_PUNE_LNG,
+            isLocationPinned: Boolean(messAddress.isLocationPinned),
+          },
         }),
       });
 
@@ -395,6 +434,14 @@ export default function OwnerDashboard() {
           ownerId: isSuperAdmin ? "" : (currentUser?.uid || ""),
           allowedManagerEmails: newManagerEmails ? newManagerEmails.split(",").map((s) => s.trim()).filter(Boolean) : [],
           isOpen: newIsOpen,
+          address: {
+            street: newMessAddress.street || "",
+            city: "Pune",
+            mapLink: newMessAddress.mapLink || "",
+            latitude: Number(newMessAddress.latitude) || DEFAULT_PUNE_LAT,
+            longitude: Number(newMessAddress.longitude) || DEFAULT_PUNE_LNG,
+            isLocationPinned: Boolean(newMessAddress.isLocationPinned),
+          },
         }),
       });
 
@@ -409,6 +456,7 @@ export default function OwnerDashboard() {
         setNewIsOpen(true);
         setNewOwnerEmail("");
         setNewManagerEmails("");
+        setNewMessAddress(createEmptyMessAddress());
         await refreshMesses();
         if (data.data?._id) {
           switchMess(data.data._id);
@@ -1748,6 +1796,8 @@ export default function OwnerDashboard() {
                 </div>
               </div>
 
+              <MessLocationPicker value={newMessAddress} onChange={setNewMessAddress} />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-stone-700 mb-1.5">
@@ -1952,6 +2002,8 @@ export default function OwnerDashboard() {
                   />
                 </div>
               </div>
+
+              <MessLocationPicker value={messAddress} onChange={setMessAddress} />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

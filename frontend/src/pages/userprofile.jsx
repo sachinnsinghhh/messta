@@ -9,6 +9,7 @@ import {
   registerPushSubscription,
   sendTestPushNotification,
 } from "../utils/pushManager";
+import { getMessDirectionsUrl } from "../utils/mapNavigation";
 
 function parseTimeToMinutes(rawTime) {
   if (!rawTime || typeof rawTime !== "string") return null;
@@ -296,9 +297,25 @@ export default function UserProfile() {
                       {/* Top Header: Mess, Thali, Status */}
                       <div className="flex justify-between items-start gap-3">
                         <div className="space-y-1">
-                          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider block">
-                            {token.messName}
-                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                              {token.messName}
+                            </span>
+                            <a
+                              href={getMessDirectionsUrl({
+                                name: token.messName,
+                                locality: token.messLocation?.locality,
+                                city: token.messLocation?.city,
+                                address: token.messLocation?.address,
+                              })}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition"
+                            >
+                              <span>📍 Open Maps</span>
+                              <span>↗</span>
+                            </a>
+                          </div>
                           <h3 className="font-bold text-gray-900 text-lg leading-snug">
                             {token.thaliName || "Standard Daily Thali"}
                           </h3>

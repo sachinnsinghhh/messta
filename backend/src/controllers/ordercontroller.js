@@ -321,12 +321,30 @@ exports.verifyPayment = async (req, res) => {
 exports.getUserOrders = async (req, res) => {
   try {
     const { userId } = req.params;
-    const orders = await Order.find({ userId }).sort({ createdAt: -1 });
+    const orders = await Order.find({ userId }).sort({ createdAt: -1 }).lean();
+
+    const messIds = [...new Set(orders.map((o) => String(o.messId || "")).filter((id) => mongoose.Types.ObjectId.isValid(id)))];
+    const messMap = {};
+    if (messIds.length > 0) {
+      const messes = await Mess.find({ _id: { $in: messIds } }, "locality city address").lean();
+      for (const m of messes) {
+        messMap[String(m._id)] = {
+          locality: m.locality || "",
+          city: m.city || "Pune",
+          address: m.address || {},
+        };
+      }
+    }
+
+    const enrichedOrders = orders.map((o) => ({
+      ...o,
+      messLocation: messMap[String(o.messId)] || null,
+    }));
 
     return res.status(200).json({
       success: true,
-      count: orders.length,
-      data: orders,
+      count: enrichedOrders.length,
+      data: enrichedOrders,
     });
   } catch (error) {
     return res.status(500).json({

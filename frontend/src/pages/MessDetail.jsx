@@ -5,6 +5,7 @@ import { useAuth } from "../context/useAuth";
 import BookingModal from "../components/bookingmodal";
 import PhonePeUpiModal from "../components/PhonePeUpiModal";
 import { calculateMembershipPricing } from "../utils/membershipPricing";
+import { getMessDirectionsUrl, hasExactMessLocation } from "../utils/mapNavigation";
 
 const DEFAULT_SPREADS = [
   {
@@ -323,6 +324,46 @@ export default function MessDetail() {
                   </span>
                 )}
               </p>
+
+              {/* Location, Exact Landmark & 1-Tap Open Maps Directions */}
+              <div className="mt-4 p-3.5 sm:p-4 bg-stone-50 border border-stone-200/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-stone-900">
+                      📍 {mess.locality}, {mess.address?.city || mess.city || "Pune"}
+                    </span>
+                    {hasExactMessLocation(mess) && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Exact GPS Pin
+                      </span>
+                    )}
+                  </div>
+                  {mess.address?.street && (
+                    <p className="text-xs text-stone-600 leading-snug">
+                      {mess.address.street}
+                    </p>
+                  )}
+                </div>
+
+                <a
+                  href={getMessDirectionsUrl(mess)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white text-xs font-bold shadow-xs transition shrink-0"
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <span>Open Maps</span>
+                  <span>↗</span>
+                </a>
+              </div>
             </div>
           </div>
 

@@ -4,24 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import MessCard from "../components/MessCard";
 import messtaLogo from "../assets/messta-logo.png";
 import { fetchWithRetry } from "../utils/fetchWithRetry";
-
-// Known reference geo-coordinates for major Pune student & college areas
-const PUNE_LOCALITY_COORDS = {
-  "fc road": { lat: 18.5284, lng: 73.8427, label: "FC Road (Fergusson College)" },
-  "fergusson college road": { lat: 18.5284, lng: 73.8427, label: "FC Road" },
-  "kothrud": { lat: 18.5074, lng: 73.8077, label: "Kothrud (MIT Campus)" },
-  "karve nagar": { lat: 18.4870, lng: 73.8160, label: "Karve Nagar (Cummins College)" },
-  "deccan": { lat: 18.5167, lng: 73.8417, label: "Deccan Gymkhana" },
-  "shivajinagar": { lat: 18.5314, lng: 73.8446, label: "Shivajinagar (COEP Tech)" },
-  "viman nagar": { lat: 18.5679, lng: 73.9143, label: "Viman Nagar (Symbiosis)" },
-  "hinjewadi": { lat: 18.5913, lng: 73.7389, label: "Hinjewadi Phase 1 (IT Hub)" },
-  "hinjewadi phase 1": { lat: 18.5913, lng: 73.7389, label: "Hinjewadi Phase 1" },
-  "baner": { lat: 18.5590, lng: 73.7868, label: "Baner" },
-  "wakad": { lat: 18.5987, lng: 73.7661, label: "Wakad" },
-  "katraj": { lat: 18.4485, lng: 73.8588, label: "Katraj (PICT / BVDU)" },
-  "swargate": { lat: 18.5018, lng: 73.8636, label: "Swargate" },
-  "camp": { lat: 18.5133, lng: 73.8770, label: "Pune Camp" },
-};
+import { PUNE_LOCALITY_COORDS, getMessCoordinates } from "../utils/mapNavigation";
 
 // Haversine formula to compute distance in km
 function calculateDistanceKm(lat1, lon1, lat2, lon2) {
@@ -36,22 +19,6 @@ function calculateDistanceKm(lat1, lon1, lat2, lon2) {
       Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return Math.round(R * c * 10) / 10;
-}
-
-// Extract or resolve geo-coordinates for a mess listing
-function getMessCoordinates(mess) {
-  if (
-    mess.address?.latitude &&
-    mess.address?.longitude &&
-    (mess.address.latitude !== 18.5204 || mess.address.longitude !== 73.8567)
-  ) {
-    return { lat: Number(mess.address.latitude), lng: Number(mess.address.longitude) };
-  }
-  const key = mess.locality?.toLowerCase().trim();
-  if (key && PUNE_LOCALITY_COORDS[key]) {
-    return PUNE_LOCALITY_COORDS[key];
-  }
-  return { lat: 18.5204, lng: 73.8567 };
 }
 
 // Relatable student truths & humorous hooks (no corporate feature jargon)

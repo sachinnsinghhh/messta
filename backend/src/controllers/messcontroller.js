@@ -424,6 +424,22 @@ exports.createMess = async (req, res) => {
       messData.activeThalis = getDefaultThalis();
     }
 
+    if (messData.address && typeof messData.address === "object") {
+      const lat = Number(messData.address.latitude);
+      const lng = Number(messData.address.longitude);
+      const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 18.5204 || lng !== 73.8567);
+      const cleanMapLink = typeof messData.address.mapLink === "string" ? messData.address.mapLink.trim() : "";
+      messData.address = {
+        street: typeof messData.address.street === "string" ? messData.address.street.trim() : "",
+        city: typeof messData.address.city === "string" && messData.address.city.trim() ? messData.address.city.trim() : "Pune",
+        pincode: typeof messData.address.pincode === "string" ? messData.address.pincode.trim() : "",
+        latitude: Number.isFinite(lat) ? lat : 18.5204,
+        longitude: Number.isFinite(lng) ? lng : 73.8567,
+        mapLink: cleanMapLink,
+        isLocationPinned: Boolean(messData.address.isLocationPinned || hasCoords || cleanMapLink),
+      };
+    }
+
     const mess = await Mess.create(messData);
     return res.status(201).json({
       success: true,
@@ -446,9 +462,30 @@ exports.createMess = async (req, res) => {
 // @access  Public / Owner
 exports.updateMess = async (req, res) => {
   try {
+    const updatePayload = { ...req.body };
+
+    // Merge address fields with dot notation so partial updates preserve city/pincode/compliance fields
+    if (updatePayload.address && typeof updatePayload.address === "object") {
+      const addr = updatePayload.address;
+      delete updatePayload.address;
+      if (addr.street !== undefined) updatePayload["address.street"] = String(addr.street).trim();
+      if (addr.city !== undefined && String(addr.city).trim()) updatePayload["address.city"] = String(addr.city).trim();
+      if (addr.pincode !== undefined) updatePayload["address.pincode"] = String(addr.pincode).trim();
+      if (addr.latitude !== undefined && Number.isFinite(Number(addr.latitude))) {
+        updatePayload["address.latitude"] = Number(addr.latitude);
+      }
+      if (addr.longitude !== undefined && Number.isFinite(Number(addr.longitude))) {
+        updatePayload["address.longitude"] = Number(addr.longitude);
+      }
+      if (addr.mapLink !== undefined) updatePayload["address.mapLink"] = String(addr.mapLink).trim();
+      if (addr.isLocationPinned !== undefined) {
+        updatePayload["address.isLocationPinned"] = Boolean(addr.isLocationPinned);
+      }
+    }
+
     const updatedMess = await Mess.findByIdAndUpdate(
       req.params.id,
-      { $set: req.body },
+      { $set: updatePayload },
       { new: true, runValidators: true, upsert: false }
     );
 

@@ -164,6 +164,8 @@ const messSchema = new mongoose.Schema(
       pincode: { type: String, default: "" },
       latitude: { type: Number, default: 18.5204 },
       longitude: { type: Number, default: 73.8567 },
+      mapLink: { type: String, default: "" },
+      isLocationPinned: { type: Boolean, default: false },
     },
 
     // Step B: Legal, Food Safety & Establishment Compliance Proof
