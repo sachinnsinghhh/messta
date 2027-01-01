@@ -146,13 +146,14 @@ exports.getAllMesses = async (req, res) => {
 
     const messes = await Mess.find(query).sort({ createdAt: -1 });
 
-    // Ensure each mess has initialized slots and thalis
+    // Ensure each mess has initialized slots (and default thalis ONLY for seeded demo messes)
     const populated = messes.map((m) => {
       const obj = m.toObject();
+      const isDemoOutlet = (obj.ownerEmail || "").toLowerCase().trim() === "demo.partner@messta.in";
       if (!obj.timeSlots || !obj.timeSlots.lunch || obj.timeSlots.lunch.length === 0) {
         obj.timeSlots = getDefaultTimeSlots();
       }
-      if (!obj.activeThalis || obj.activeThalis.length === 0) {
+      if (isDemoOutlet && (!obj.activeThalis || obj.activeThalis.length === 0)) {
         obj.activeThalis = getDefaultThalis();
       }
       // Calculate dynamic lowest price from active thalis
@@ -196,11 +197,12 @@ exports.getMessById = async (req, res) => {
     }
 
     let needsSave = false;
+    const isDemoOutlet = (mess.ownerEmail || "").toLowerCase().trim() === "demo.partner@messta.in";
     if (!mess.timeSlots || !mess.timeSlots.lunch || mess.timeSlots.lunch.length === 0) {
       mess.timeSlots = getDefaultTimeSlots();
       needsSave = true;
     }
-    if (!mess.activeThalis || mess.activeThalis.length === 0) {
+    if (isDemoOutlet && (!mess.activeThalis || mess.activeThalis.length === 0)) {
       mess.activeThalis = getDefaultThalis();
       needsSave = true;
     }
@@ -447,7 +449,8 @@ exports.createMess = async (req, res) => {
       messData.timeSlots = getDefaultTimeSlots();
     }
     if (!messData.activeThalis) {
-      messData.activeThalis = getDefaultThalis();
+      const isDemoOutlet = (messData.ownerEmail || "").toLowerCase().trim() === "demo.partner@messta.in";
+      messData.activeThalis = isDemoOutlet ? getDefaultThalis() : [];
     }
 
     if (messData.address && typeof messData.address === "object") {
